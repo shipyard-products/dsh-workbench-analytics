@@ -30,12 +30,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ai-workspace-lab/dsh-workbench-analytics.git"
+    "url": "git+https://github.com/shipyard-products/dsh-workbench-analytics.git"
   },
   "bugs": {
-    "url": "https://github.com/ai-workspace-lab/dsh-workbench-analytics/issues"
+    "url": "https://github.com/shipyard-products/dsh-workbench-analytics/issues"
   },
-  "homepage": "https://github.com/ai-workspace-lab/dsh-workbench-analytics#readme",
+  "homepage": "https://github.com/shipyard-products/dsh-workbench-analytics",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
