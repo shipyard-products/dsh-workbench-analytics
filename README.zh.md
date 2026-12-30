@@ -2,7 +2,7 @@
 
 # Workbench Analytics
 
-![XWorkmate v1.2.7](https://img.shields.io/badge/XWorkmate-v1.2.7-1455aa) ![DSH 0.4.0-rc.1](https://img.shields.io/badge/DSH-0.4.0--rc.1-1455aa) ![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-087554) ![No-Anthropic](https://img.shields.io/badge/No--Anthropic-087554) ![Desktop / Cloud-Web](https://img.shields.io/badge/Desktop-Cloud--Web-485569)
+![XWorkmate v1.2.7](https://img.shields.io/badge/XWorkmate-v1.2.7-1455aa) ![DSH 0.4.0-rc.1](https://img.shields.io/badge/DSH-0.4.0--rc.1-1455aa) ![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-087554) ![MITNC-1.0](https://img.shields.io/badge/Addendum-MITNC--1.0-875312) ![No-Anthropic](https://img.shields.io/badge/No--Anthropic-087554) ![Desktop / Cloud-Web](https://img.shields.io/badge/Desktop-Cloud--Web-485569)
 
 在同一工作台查看本周各模型的 Token 用量，跟进尚未完成的任务。
 
@@ -51,8 +51,10 @@ dsh plugin add @ai-workspace-lab/dsh-workbench-analytics
 
 ## 协议与合规声明
 
-[Apache-2.0](./LICENSE) · **No-Anthropic**。插件不依赖 Anthropic SDK 或模型，不调用 Claude Code，不将 GitHub 凭证明文写入磁盘。
+[Apache-2.0](./LICENSE) + [MITNC-1.0](./LICENSE-MITNC-1.0) · **No-Anthropic**。插件不依赖 Anthropic SDK 或模型，不调用 Claude Code，不将 GitHub 凭证明文写入磁盘。
+
+附加条款仅适用于 Shipyard 原创部分及修改，限制特定主体使用。组合条款属于源码可用许可，上游代码保留原许可。
 
 ## 关于 XWorkmate
 
-[XWorkmate](https://xworktech.com/products/xworkmate/) 是开源 DeepSeek Harness 发行版。本插件面向 XWorkmate v1.2.7 搭配 DSH 0.4.0-rc.1，可在 Desktop / Cloud-Web 中按需启用，采用 Apache-2.0 协议，遵循 No-Anthropic 声明。
+[XWorkmate](https://xworktech.com/products/xworkmate/) 是开源 DeepSeek Harness 发行版。本插件面向 XWorkmate v1.2.7 搭配 DSH 0.4.0-rc.1，可在 Desktop / Cloud-Web 中按需启用，采用 Apache-2.0 + MITNC-1.0 附加条款，遵循 No-Anthropic 声明。

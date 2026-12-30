@@ -2,7 +2,7 @@
 
 # Workbench Analytics
 
-![XWorkmate v1.2.7](https://img.shields.io/badge/XWorkmate-v1.2.7-1455aa) ![DSH 0.4.0-rc.1](https://img.shields.io/badge/DSH-0.4.0--rc.1-1455aa) ![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-087554) ![No-Anthropic](https://img.shields.io/badge/No--Anthropic-087554) ![Desktop / Cloud-Web](https://img.shields.io/badge/Desktop-Cloud--Web-485569)
+![XWorkmate v1.2.7](https://img.shields.io/badge/XWorkmate-v1.2.7-1455aa) ![DSH 0.4.0-rc.1](https://img.shields.io/badge/DSH-0.4.0--rc.1-1455aa) ![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-087554) ![MITNC-1.0](https://img.shields.io/badge/Addendum-MITNC--1.0-875312) ![No-Anthropic](https://img.shields.io/badge/No--Anthropic-087554) ![Desktop / Cloud-Web](https://img.shields.io/badge/Desktop-Cloud--Web-485569)
 
 See which models used the most tokens this week and follow up on unfinished work in the same dashboard.
 
@@ -51,8 +51,10 @@ The host reads `DSH_HOME/sessions/`. For GitHub sync, configure the GitHub conne
 
 ## License & Compliance
 
-[Apache-2.0](./LICENSE) · **No-Anthropic**. The plugin requires no Anthropic SDK or model and does not invoke Claude Code. It does not save GitHub credentials in plaintext.
+[Apache-2.0](./LICENSE) + [MITNC-1.0](./LICENSE-MITNC-1.0) · **No-Anthropic**. The plugin requires no Anthropic SDK or model and does not invoke Claude Code. It does not save GitHub credentials in plaintext.
+
+The addendum restricts certain parties and applies only to Shipyard original work and modifications. The combined terms are source-available. Upstream licensing is unchanged.
 
 ## About XWorkmate
 
-[XWorkmate](https://xworktech.com/products/xworkmate/) is an open-source DeepSeek Harness distribution. This optional Desktop / Cloud-Web plugin targets XWorkmate v1.2.7 with DSH 0.4.0-rc.1 and follows Apache-2.0 and No-Anthropic.
+[XWorkmate](https://xworktech.com/products/xworkmate/) is an open-source DeepSeek Harness distribution. This optional Desktop / Cloud-Web plugin targets XWorkmate v1.2.7 with DSH 0.4.0-rc.1 and uses Apache-2.0 + MITNC-1.0 and adheres to No-Anthropic.
