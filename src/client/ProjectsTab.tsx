@@ -5,6 +5,7 @@ import type {
   ProjectSummaryItem,
 } from '../types.js'
 import { GitHubSyncBar } from './GitHubSyncBar.js'
+import { useWorkbenchT } from './locales.js'
 
 export interface ProjectsTabProps {
   readonly localProjects: readonly ProjectSummaryItem[]
@@ -46,6 +47,7 @@ export function ProjectsTab({
   onSyncGitHub,
   onStartPrompt,
 }: ProjectsTabProps): ReactElement {
+  const t = useWorkbenchT()
   const orgs = githubSnapshot?.organizations ?? []
   const selectedLower = selectedOrg.trim().toLowerCase()
   const filteredProjects = (githubSnapshot?.projects ?? []).filter(
@@ -72,7 +74,7 @@ export function ProjectsTab({
           <div className="wb-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 className="wb-section-title" style={{ margin: 0 }}>
-                {`GitHub Projects (${filteredProjects.length})`}
+                {t('githubProjectsHeading', { count: filteredProjects.length })}
               </h3>
               {githubSnapshot.projectsV2Note && (
                 <span style={{ fontSize: 12, color: 'var(--wb-text-muted)' }}>
@@ -90,17 +92,17 @@ export function ProjectsTab({
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                         <strong>{`${proj.title} #${proj.number}`}</strong>
                         <span className="wb-pill" data-tone={proj.closed ? 'muted' : 'info'}>
-                          {proj.closed ? '已关闭' : `${proj.itemCount} 事项`}
+                          {proj.closed ? t('closed') : t('itemsBadge', { count: proj.itemCount })}
                         </span>
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--wb-text-muted)', marginTop: 4 }}>
-                        {`${proj.ownerType === 'org' ? '组织' : '个人'} · ${proj.owner}`}
+                        {`${proj.ownerType === 'org' ? t('ownerOrg') : t('ownerPersonal')} · ${proj.owner}`}
                         {proj.shortDescription ? ` · ${proj.shortDescription}` : ''}
                       </div>
                       {href && (
                         <div style={{ marginTop: 8 }}>
                           <a href={href} target="_blank" rel="noreferrer" className="wb-link-btn">
-                            打开 Project ↗
+                            {t('openProject')}
                           </a>
                         </div>
                       )}
@@ -111,7 +113,7 @@ export function ProjectsTab({
             ) : (
               !githubSnapshot.projectsV2Note && (
                 <div style={{ fontSize: 12, color: 'var(--wb-text-muted)' }}>
-                  当前账号或所选组织暂无 GitHub Projects v2 看板。
+                  {t('noProjectsV2')}
                 </div>
               )
             )}
@@ -119,7 +121,7 @@ export function ProjectsTab({
 
           <div className="wb-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <h3 className="wb-section-title" style={{ margin: 0 }}>
-              {`GitHub 组织与项目仓库 (${filteredRepos.length})`}
+              {t('githubReposHeading', { count: filteredRepos.length })}
             </h3>
             {filteredRepos.length > 0 ? (
               filteredRepos.map((repo) => {
@@ -144,8 +146,11 @@ export function ProjectsTab({
                         )}
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--wb-text-muted)', marginTop: 4 }}>
-                        {repo.description || '无仓库描述'}
-                        {` · 分支 ${repo.defaultBranch} · Open Issues ${repo.openIssuesCount}`}
+                        {t('repoMeta', {
+                          desc: repo.description || t('noRepoDescription'),
+                          branch: repo.defaultBranch,
+                          openIssues: repo.openIssuesCount,
+                        })}
                       </div>
                     </div>
 
@@ -161,11 +166,11 @@ export function ProjectsTab({
                           className="wb-btn"
                           onClick={() =>
                             onStartPrompt(
-                              `请检查 GitHub 仓库 ${repo.fullName}（默认分支 ${repo.defaultBranch}）的当前开放 Issue、PR 和待办任务，并给出下一步推进计划。`,
+                              t('openRepoPrompt', { repo: repo.fullName, branch: repo.defaultBranch }),
                             )
                           }
                         >
-                          在 DSH 处理
+                          {t('handleInDsh')}
                         </button>
                       )}
                     </div>
@@ -174,7 +179,7 @@ export function ProjectsTab({
               })
             ) : (
               <div style={{ fontSize: 12, color: 'var(--wb-text-muted)' }}>
-                当前筛选下暂无仓库记录。
+                {t('noReposFiltered')}
               </div>
             )}
           </div>
@@ -183,7 +188,7 @@ export function ProjectsTab({
 
       <div className="wb-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h3 className="wb-section-title" style={{ margin: 0 }}>
-          {`本地工作区 / 专项 (${localProjects.length})`}
+          {t('localProjectsHeading', { count: localProjects.length })}
         </h3>
         {localProjects.map((proj) => (
           <div
@@ -194,7 +199,11 @@ export function ProjectsTab({
             <div>
               <div style={{ fontWeight: 600 }}>{proj.project}</div>
               <div style={{ fontSize: 12, color: 'var(--wb-text-muted)' }}>
-                {`${proj.threadCount} 线程 · 待处理 ${proj.pendingCount} · 已完成 ${proj.completedCount}`}
+                {t('localProjectMeta', {
+                  threads: proj.threadCount,
+                  pending: proj.pendingCount,
+                  completed: proj.completedCount,
+                })}
               </div>
             </div>
             <strong>{`${formatCompactTokens(proj.totalTokens)} Tokens`}</strong>
@@ -202,7 +211,7 @@ export function ProjectsTab({
         ))}
         {localProjects.length === 0 && (
           <div style={{ fontSize: 12, color: 'var(--wb-text-muted)' }}>
-            暂无本地工作区 / 专项数据
+            {t('noLocalProjects')}
           </div>
         )}
       </div>

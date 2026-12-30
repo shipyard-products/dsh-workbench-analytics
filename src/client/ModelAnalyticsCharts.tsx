@@ -6,9 +6,16 @@ import type {
   HourlyHeatmapCell,
   HourlyTrendPoint,
 } from '../types.js'
+import { localizeMonthLabel, useWorkbenchT, type WorkbenchLocaleKey } from './locales.js'
 
-export function formatZhCompact(value: number): string {
+export function formatZhCompact(value: number, mode: string = 'zh'): string {
   if (!Number.isFinite(value) || value <= 0) return '0'
+  if (mode === 'en') {
+    if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}B`
+    if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
+    if (value >= 10_000) return `${(value / 1_000).toFixed(1).replace(/\.0$/, '')}K`
+    return Math.round(value).toLocaleString('en-US')
+  }
   if (value >= 100_000_000) {
     return `${(value / 100_000_000).toFixed(1).replace(/\.0$/, '')}亿`
   }
@@ -29,12 +36,16 @@ export function formatDurationSec(ms: number | null): string {
   return `${(ms / 1000).toFixed(1)}s`
 }
 
-export function formatRecordTime(ms: number): string {
+export function formatRecordTime(ms: number, localeCode: string = 'zh-CN'): string {
   const d = new Date(ms)
   const month = d.getMonth() + 1
   const day = d.getDate()
   const hh = String(d.getHours()).padStart(2, '0')
   const mm = String(d.getMinutes()).padStart(2, '0')
+  if (localeCode.startsWith('en')) {
+    const mon = d.toLocaleString('en-US', { month: 'short' })
+    return `${mon} ${day}, ${hh}:${mm}`
+  }
   return `${month}月${day}日 ${hh}:${mm}`
 }
 
@@ -48,11 +59,11 @@ export function shortModelName(full: string): string {
 
 type TrendMetricMode = 'token' | 'calls' | 'hitRate' | 'speed'
 
-const TREND_MODES: readonly { id: TrendMetricMode; label: string }[] = [
-  { id: 'token', label: 'Token' },
-  { id: 'calls', label: '调用' },
-  { id: 'hitRate', label: '命中率' },
-  { id: 'speed', label: '速度' },
+const TREND_MODES: readonly { id: TrendMetricMode; labelKey: WorkbenchLocaleKey }[] = [
+  { id: 'token', labelKey: 'maMetricToken' },
+  { id: 'calls', labelKey: 'maMetricCalls' },
+  { id: 'hitRate', labelKey: 'maMetricHitRate' },
+  { id: 'speed', labelKey: 'maMetricSpeed' },
 ]
 
 export function HourlyTrendCard({
@@ -60,6 +71,8 @@ export function HourlyTrendCard({
 }: {
   readonly points: readonly HourlyTrendPoint[]
 }): ReactElement {
+  const t = useWorkbenchT()
+  const compactMode = t('compactMode')
   const [mode, setMode] = useState<TrendMetricMode>('token')
   const [hoverHour, setHoverHour] = useState<number | null>(null)
 
@@ -92,7 +105,7 @@ export function HourlyTrendCard({
     if (val === 0) return '0'
     if (mode === 'hitRate') return `${Math.round(val)}%`
     if (mode === 'speed') return `${Math.round(val)}`
-    return formatZhCompact(val)
+    return formatZhCompact(val, compactMode)
   }
 
   const slotW = plotW / 24
@@ -119,25 +132,25 @@ export function HourlyTrendCard({
             <path d="M1.5 11.5 5.5 7.5 8.5 10.5 14.5 4.5" />
             <path d="M11 4.5h3.5V8" />
           </svg>
-          <h3 className="wb-ma-card-title">小时趋势</h3>
+          <h3 className="wb-ma-card-title">{t('maHourlyTrend')}</h3>
           {mode === 'token' && (
             <div className="wb-ma-inline-legend">
               <span className="wb-ma-legend-chip">
                 <i style={{ background: '#f59e0b' }} />
-                输出
+                {t('maLegendOutput')}
               </span>
               <span className="wb-ma-legend-chip">
                 <i style={{ background: '#10b981' }} />
-                输入
+                {t('maLegendInput')}
               </span>
               <span className="wb-ma-legend-chip">
                 <i style={{ background: '#60a5fa' }} />
-                缓存
+                {t('maLegendCache')}
               </span>
             </div>
           )}
         </div>
-        <div className="wb-ma-pills" role="group" aria-label="小时趋势指标">
+        <div className="wb-ma-pills" role="group" aria-label={t('maHourlyTrendAria')}>
           {TREND_MODES.map((m) => (
             <button
               key={m.id}
@@ -146,7 +159,7 @@ export function HourlyTrendCard({
               data-active={mode === m.id ? 'true' : 'false'}
               onClick={() => setMode(m.id)}
             >
-              {m.label}
+              {t(m.labelKey)}
             </button>
           ))}
         </div>
@@ -301,20 +314,28 @@ export function HourlyTrendCard({
         {hovered && (
           <div className="wb-ma-tooltip" role="status">
             <strong>{hovered.label}</strong>
-            <span>{` · ${formatInteger(hovered.calls)} 次调用`}</span>
+            <span>{t('maTooltipCalls', { calls: formatInteger(hovered.calls) })}</span>
             {mode === 'token' && (
               <span>
-                {` · 缓存 ${formatZhCompact(hovered.cacheReadTokens)} · 输入 ${formatZhCompact(hovered.uncachedInputTokens)} · 输出 ${formatZhCompact(hovered.outputTokens)}`}
+                {t('maTooltipTokenBreakdown', {
+                  cache: formatZhCompact(hovered.cacheReadTokens, compactMode),
+                  input: formatZhCompact(hovered.uncachedInputTokens, compactMode),
+                  output: formatZhCompact(hovered.outputTokens, compactMode),
+                })}
               </span>
             )}
             {mode === 'hitRate' && (
               <span>
-                {` · 命中率 ${hovered.cacheHitRatePercent !== null ? `${hovered.cacheHitRatePercent}%` : '—'}`}
+                {t('maTooltipHitRate', {
+                  rate: hovered.cacheHitRatePercent !== null ? `${hovered.cacheHitRatePercent}%` : '—',
+                })}
               </span>
             )}
             {mode === 'speed' && (
               <span>
-                {` · 平均速度 ${hovered.avgTokensPerSec !== null ? `${hovered.avgTokensPerSec} tok/s` : '—'}`}
+                {t('maTooltipAvgSpeed', {
+                  speed: hovered.avgTokensPerSec !== null ? `${hovered.avgTokensPerSec} tok/s` : '—',
+                })}
               </span>
             )}
           </div>
@@ -324,7 +345,15 @@ export function HourlyTrendCard({
   )
 }
 
-const WEEKDAYS_FULL = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const
+const WEEKDAY_KEYS: readonly WorkbenchLocaleKey[] = [
+  'wdSun',
+  'wdMon',
+  'wdTue',
+  'wdWed',
+  'wdThu',
+  'wdFri',
+  'wdSat',
+]
 
 export function ActivityHeatmapCard({
   heatmap,
@@ -341,6 +370,8 @@ export function ActivityHeatmapCard({
     readonly cells: readonly DailyActivityCell[]
   }
 }): ReactElement {
+  const t = useWorkbenchT()
+  const compactMode = t('compactMode')
   const [viewMode, setViewMode] = useState<'hourly' | 'calendar'>('hourly')
   const [hoveredHourly, setHoveredHourly] = useState<HourlyHeatmapCell | null>(null)
   const [hoveredDay, setHoveredDay] = useState<DailyActivityCell | null>(null)
@@ -374,16 +405,16 @@ export function ActivityHeatmapCard({
             <rect x="2" y="3" width="12" height="11" rx="2" />
             <path d="M5 1.5v2M11 1.5v2M2 6.5h12" />
           </svg>
-          <h3 className="wb-ma-card-title">分时活跃</h3>
+          <h3 className="wb-ma-card-title">{t('maActivityHeatmap')}</h3>
         </div>
-        <div className="wb-ma-pills" role="group" aria-label="分时活跃视图">
+        <div className="wb-ma-pills" role="group" aria-label={t('maActivityViewAria')}>
           <button
             type="button"
             className="wb-ma-pill"
             data-active={viewMode === 'hourly' ? 'true' : 'false'}
             onClick={() => setViewMode('hourly')}
           >
-            分时
+            {t('maViewHourly')}
           </button>
           <button
             type="button"
@@ -391,7 +422,7 @@ export function ActivityHeatmapCard({
             data-active={viewMode === 'calendar' ? 'true' : 'false'}
             onClick={() => setViewMode('calendar')}
           >
-            日历
+            {t('maViewCalendar')}
           </button>
         </div>
       </div>
@@ -403,8 +434,10 @@ export function ActivityHeatmapCard({
           onMouseLeave={() => setHoveredHourly(null)}
         >
           <div className="wb-ma-hour-grid">
-            {WEEKDAYS_FULL.map((dayLabel, dow) => (
-              <div key={dayLabel} style={{ display: 'contents' }}>
+            {WEEKDAY_KEYS.map((dayKey, dow) => {
+              const dayLabel = t(dayKey)
+              return (
+              <div key={dayKey} style={{ display: 'contents' }}>
                 <span className="wb-ma-hour-row-label">{dayLabel}</span>
                 {Array.from({ length: 24 }, (_, hour) => {
                   const cell = cellLookup.get(`${dow}-${hour}`) ?? {
@@ -424,15 +457,16 @@ export function ActivityHeatmapCard({
                       data-hovered={isHovered ? 'true' : 'false'}
                       title={`${dayLabel} ${String(hour).padStart(2, '0')}:00 · ${
                         cell.calls === 0
-                          ? '无活动'
-                          : `${cell.calls} 次调用 · ${formatZhCompact(cell.tokens)} Token`
+                          ? t('maNoActivity')
+                          : t('maActivityCellTitle', { calls: cell.calls, tokens: formatZhCompact(cell.tokens, compactMode) })
                       }`}
                       onMouseEnter={() => setHoveredHourly(cell)}
                     />
                   )
                 })}
               </div>
-            ))}
+              )
+            })}
           </div>
 
           <div className="wb-ma-hour-axis">
@@ -446,10 +480,10 @@ export function ActivityHeatmapCard({
 
           {hoveredHourly && (
             <div className="wb-ma-float-tooltip" role="status">
-              {`${WEEKDAYS_FULL[hoveredHourly.dayOfWeek]} ${String(hoveredHourly.hour).padStart(2, '0')}:00 · ${
+              {`${t(WEEKDAY_KEYS[hoveredHourly.dayOfWeek]!)} ${String(hoveredHourly.hour).padStart(2, '0')}:00 · ${
                 hoveredHourly.calls === 0
-                  ? '无活动'
-                  : `${formatInteger(hoveredHourly.calls)} 次调用 · ${formatZhCompact(hoveredHourly.tokens)} Token`
+                  ? t('maNoActivity')
+                  : t('maActivityCellTitle', { calls: formatInteger(hoveredHourly.calls), tokens: formatZhCompact(hoveredHourly.tokens, compactMode) })
               }`}
             </div>
           )}
@@ -467,17 +501,17 @@ export function ActivityHeatmapCard({
             <span />
             {Array.from({ length: calWeeks }, (_, weekIdx) => {
               const found = calendar.months.find((m) => m.weekIndex === weekIdx)
-              return <span key={weekIdx}>{found ? found.label : ''}</span>
+              return <span key={weekIdx}>{found ? localizeMonthLabel(found.label, t) : ''}</span>
             })}
           </div>
           <div
             className="wb-ma-cal-grid"
             style={{ gridTemplateColumns: `32px repeat(${calWeeks}, minmax(10px, 1fr))` }}
           >
-            {WEEKDAYS_FULL.map((dayLabel, dow) => (
-              <div key={dayLabel} style={{ display: 'contents' }}>
+            {WEEKDAY_KEYS.map((dayKey, dow) => (
+              <div key={dayKey} style={{ display: 'contents' }}>
                 <span className="wb-ma-hour-row-label">
-                  {dow === 1 ? '一' : dow === 3 ? '三' : dow === 5 ? '五' : ''}
+                  {dow === 1 ? t('calMon') : dow === 3 ? t('calWed') : dow === 5 ? t('calFri') : ''}
                 </span>
                 {Array.from({ length: calWeeks }, (_, weekIdx) => {
                   const cell = calendar.cells.find(
@@ -492,7 +526,7 @@ export function ActivityHeatmapCard({
                       data-hovered={isHovered ? 'true' : 'false'}
                       title={
                         cell
-                          ? `${cell.date} · ${cell.calls === 0 ? '无活动' : `${cell.calls} 次调用 · ${formatZhCompact(cell.tokens)} Token`}`
+                          ? `${cell.date} · ${cell.calls === 0 ? t('maNoActivity') : t('maActivityCellTitle', { calls: cell.calls, tokens: formatZhCompact(cell.tokens, compactMode) })}`
                           : ''
                       }
                       onMouseEnter={() => {
@@ -509,8 +543,8 @@ export function ActivityHeatmapCard({
             <div className="wb-ma-float-tooltip" role="status">
               {`${hoveredDay.date} · ${
                 hoveredDay.calls === 0
-                  ? '无活动'
-                  : `${formatInteger(hoveredDay.calls)} 次调用 · ${formatZhCompact(hoveredDay.tokens)} Token`
+                  ? t('maNoActivity')
+                  : t('maActivityCellTitle', { calls: formatInteger(hoveredDay.calls), tokens: formatZhCompact(hoveredDay.tokens, compactMode) })
               }`}
             </div>
           )}
@@ -519,12 +553,12 @@ export function ActivityHeatmapCard({
 
       <div className="wb-ma-heatmap-foot">
         <span>
-          {'高峰时段 '}
+          {t('maPeakWindow')}
           <strong style={{ color: 'var(--wb-text)' }}>{heatmap.peakWindowLabel}</strong>
-          {` · ${formatInteger(heatmap.totalCalls)} 次调用`}
+          {t('maPeakCalls', { calls: formatInteger(heatmap.totalCalls) })}
         </span>
         <span className="wb-ma-scale-legend">
-          <span>少</span>
+          <span>{t('maScaleLess')}</span>
           {[0, 1, 2, 3, 4].map((lv) => (
             <span
               key={lv}
@@ -533,7 +567,7 @@ export function ActivityHeatmapCard({
               style={{ width: 10, height: 10 }}
             />
           ))}
-          <span>多</span>
+          <span>{t('maScaleMore')}</span>
         </span>
       </div>
     </div>
@@ -561,7 +595,7 @@ export function DonutDistributionCard({
   onToggleChange,
   activeFilterKey,
   onSelectKey,
-  emptyLabel = '暂无数据',
+  emptyLabel,
   dataTestId,
 }: {
   readonly title: string
@@ -577,9 +611,11 @@ export function DonutDistributionCard({
   readonly emptyLabel?: string
   readonly dataTestId: string
 }): ReactElement {
+  const t = useWorkbenchT()
+  const compactMode = t('compactMode')
   const [hoverKey, setHoverKey] = useState<string | null>(null)
 
-  // Collapse tail beyond top 4 into "其他" when there are >5 entries
+  // Collapse tail beyond top 4 into "Other" when there are >5 entries
   const visibleItems: DonutCardItem[] =
     items.length <= 5
       ? items.map((it, idx) => ({ ...it, color: it.color ?? DONUT_PALETTE[idx % DONUT_PALETTE.length] }))
@@ -590,7 +626,7 @@ export function DonutDistributionCard({
           })),
           {
             key: '__other__',
-            label: '其他',
+            label: t('maOther'),
             value: items.slice(4).reduce((sum, it) => sum + it.value, 0),
             sharePercent: Number(
               items
@@ -648,7 +684,7 @@ export function DonutDistributionCard({
       </div>
 
       {visibleItems.length === 0 ? (
-        <div className="wb-ma-empty-inline">{emptyLabel}</div>
+        <div className="wb-ma-empty-inline">{emptyLabel ?? t('maNoData')}</div>
       ) : (
         <div className="wb-ma-donut-body">
           <div className="wb-ma-donut-svg-wrap">
@@ -691,7 +727,7 @@ export function DonutDistributionCard({
                       }
                     }}
                   >
-                    <title>{`${arc.label}: ${formatZhCompact(arc.value)} (${arc.sharePercent}%)`}</title>
+                    <title>{`${arc.label}: ${formatZhCompact(arc.value, compactMode)} (${arc.sharePercent}%)`}</title>
                   </circle>
                 )
               })}
@@ -724,7 +760,7 @@ export function DonutDistributionCard({
                   <span className="wb-ma-legend-name" title={item.label}>
                     {item.label}
                   </span>
-                  <span className="wb-ma-legend-val">{formatZhCompact(item.value)}</span>
+                  <span className="wb-ma-legend-val">{formatZhCompact(item.value, compactMode)}</span>
                   <strong className="wb-ma-legend-pct">{`${item.sharePercent}%`}</strong>
                 </div>
               )

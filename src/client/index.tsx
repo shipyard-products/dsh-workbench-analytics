@@ -1,8 +1,9 @@
-import { createElement, useEffect, useState, type ReactElement } from 'react'
+import { createElement, useEffect, useState, useSyncExternalStore, type ReactElement } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { WorkbenchTabId } from '../types.js'
 import { WORKBENCH_ANALYTICS_CSS } from './styles.js'
 import { WorkbenchAnalyticsPage } from './WorkbenchAnalyticsPage.js'
+import { en, NS, zh, type WorkbenchLocaleKey } from './locales.js'
 
 export * from './WorkbenchAnalyticsPage.js'
 export * from '../types.js'
@@ -22,6 +23,12 @@ interface LayoutServiceLike {
 }
 
 interface ClientContextLike {
+  locale?: {
+    register(ns: string, locale: string, dictionary: Record<string, string>): () => void
+    bind(ns: string): (key: string) => string
+    subscribe(listener: () => void): () => void
+    getSnapshot(): { active: string }
+  }
   slots: {
     inject(slotName: string, factory: () => () => void): () => void
     register(
@@ -56,11 +63,14 @@ function WorkbenchSidebarIcon({ size = 16 }: { readonly size?: number }): ReactE
   )
 }
 
-export const inject = ['slots']
+export const inject = ['slots', 'locale']
 
 export function apply(ctx: Context): void {
   const client = ctx as unknown as ClientContextLike
-  if (!client.slots) return
+  if (!client.slots || !client.locale) return
+  const locale = client.locale
+  client.effect(() => locale.register(NS, 'en', en), 'dsh-workbench-analytics: English copy')
+  client.effect(() => locale.register(NS, 'zh', zh), 'dsh-workbench-analytics: Chinese copy')
 
   let layoutRef: LayoutServiceLike | undefined
   let workspaceRef: {
@@ -92,6 +102,17 @@ export function apply(ctx: Context): void {
     readonly onCreateSession: () => void
     readonly onStartPrompt: (prompt: string) => void
   }): ReactElement {
+    useSyncExternalStore(
+      (listener) => locale.subscribe(listener),
+      () => locale.getSnapshot().active,
+      () => locale.getSnapshot().active,
+    )
+    const bound = locale.bind(NS)
+    const t = (key: WorkbenchLocaleKey, values?: Record<string, string | number>): string => {
+      let value = bound(key)
+      for (const [name, replacement] of Object.entries(values ?? {})) value = value.replaceAll(`{${name}}`, String(replacement))
+      return value
+    }
     const [signal, setSignal] = useState(activeExternalSignal)
     useEffect(() => {
       const listener = (next: { readonly tab: WorkbenchTabId; readonly seq: number }) => {
@@ -108,6 +129,7 @@ export function apply(ctx: Context): void {
       onOpenSession,
       onCreateSession,
       onStartPrompt,
+      t,
     })
   }
 
@@ -202,7 +224,7 @@ export function apply(ctx: Context): void {
         name: 'sidebar.panellist',
         id: 'workbench-analytics',
         order: 1,
-        label: () => '工作台',
+        label: () => locale.bind(NS)('workbench'),
       },
       ({ size }: { size?: number }) => createElement(WorkbenchSidebarIcon, { size }),
     ),

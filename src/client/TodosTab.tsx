@@ -6,6 +6,7 @@ import type {
   RecentThreadRow,
 } from '../types.js'
 import { GitHubSyncBar } from './GitHubSyncBar.js'
+import { useWorkbenchT, type WorkbenchTranslate } from './locales.js'
 
 export interface TodosTabProps {
   readonly localTodos: readonly RecentThreadRow[]
@@ -22,10 +23,10 @@ export interface TodosTabProps {
 
 type TodoSourceFilter = 'all' | 'local' | 'github'
 
-function statusLabel(status: 'pending' | 'in_progress' | 'completed'): string {
-  if (status === 'completed') return '已完成'
-  if (status === 'in_progress') return '推进中'
-  return '待处理'
+function statusLabel(status: 'pending' | 'in_progress' | 'completed', t: WorkbenchTranslate): string {
+  if (status === 'completed') return t('completed')
+  if (status === 'in_progress') return t('inProgress')
+  return t('pending')
 }
 
 function safeExternalUrl(raw: string): string | undefined {
@@ -50,6 +51,7 @@ export function TodosTab({
   onOpenSession,
   onStartPrompt,
 }: TodosTabProps): ReactElement {
+  const t = useWorkbenchT()
   const [source, setSource] = useState<TodoSourceFilter>('all')
   const [query, setQuery] = useState('')
 
@@ -81,8 +83,15 @@ export function TodosTab({
 
   const buildIssuePrompt = (issue: GitHubIssueTaskItem): string => {
     const checklistNote =
-      issue.taskTotal > 0 ? `（含任务清单 ${issue.taskDone}/${issue.taskTotal}）` : ''
-    return `请处理 GitHub ${issue.kind === 'pull_request' ? 'PR' : 'Issue'} ${issue.repoFullName}#${issue.number}${checklistNote}：「${issue.title}」。链接：${issue.htmlUrl}`
+      issue.taskTotal > 0 ? t('issueChecklistNote', { done: issue.taskDone, total: issue.taskTotal }) : ''
+    return t('issuePrompt', {
+      kind: issue.kind === 'pull_request' ? 'PR' : 'Issue',
+      repo: issue.repoFullName,
+      number: issue.number,
+      checklist: checklistNote,
+      title: issue.title,
+      url: issue.htmlUrl,
+    })
   }
 
   return (
@@ -101,9 +110,9 @@ export function TodosTab({
         <div className="wb-chip-row">
           {(
             [
-              { id: 'all', label: `全部待办 (${filteredLocal.length + filteredIssues.length})` },
-              { id: 'local', label: `本地 TaskThread (${filteredLocal.length})` },
-              { id: 'github', label: `GitHub Issues / 任务 (${filteredIssues.length})` },
+              { id: 'all', label: t('allTodos', { count: filteredLocal.length + filteredIssues.length }) },
+              { id: 'local', label: t('localTaskThread', { count: filteredLocal.length }) },
+              { id: 'github', label: t('githubIssuesTasks', { count: filteredIssues.length }) },
             ] as const
           ).map((item) => (
             <button
@@ -122,7 +131,7 @@ export function TodosTab({
         <input
           type="search"
           className="wb-input"
-          placeholder="搜索本地待办、仓库或 #Issue…"
+          placeholder={t('searchTodosPlaceholder')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -131,7 +140,7 @@ export function TodosTab({
       {(source === 'all' || source === 'github') && (
         <div className="wb-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <h3 className="wb-section-title" style={{ margin: 0 }}>
-            {`GitHub Issues & 任务 (${filteredIssues.length})`}
+            {t('githubIssuesHeading', { count: filteredIssues.length })}
           </h3>
           {filteredIssues.map((issue) => {
             const href = safeExternalUrl(issue.htmlUrl)
@@ -155,7 +164,7 @@ export function TodosTab({
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6, fontSize: 12, color: 'var(--wb-text-muted)' }}>
                     {issue.taskTotal > 0 && (
                       <span className="wb-pill" data-tone="success">
-                        {`任务清单 ${issue.taskDone}/${issue.taskTotal}`}
+                        {t('checklistBadge', { done: issue.taskDone, total: issue.taskTotal })}
                       </span>
                     )}
                     {issue.labels.slice(0, 4).map((label) => (
@@ -164,7 +173,7 @@ export function TodosTab({
                       </span>
                     ))}
                     {issue.assignees.length > 0 && (
-                      <span>{`负责人: ${issue.assignees.join(', ')}`}</span>
+                      <span>{t('assigneeLabel', { names: issue.assignees.join(', ') })}</span>
                     )}
                   </div>
                 </div>
@@ -172,7 +181,7 @@ export function TodosTab({
                 <div className="wb-toolbar-actions">
                   {href && (
                     <a href={href} target="_blank" rel="noreferrer" className="wb-btn">
-                      查看 ↗
+                      {t('openExternal')}
                     </a>
                   )}
                   {onStartPrompt && (
@@ -181,7 +190,7 @@ export function TodosTab({
                       className="wb-btn wb-btn-primary"
                       onClick={() => onStartPrompt(buildIssuePrompt(issue))}
                     >
-                      在 DSH 中处理
+                      {t('handleInDsh')}
                     </button>
                   )}
                 </div>
@@ -191,8 +200,8 @@ export function TodosTab({
           {filteredIssues.length === 0 && (
             <div style={{ fontSize: 12, color: 'var(--wb-text-muted)' }}>
               {githubSnapshot
-                ? '当前筛选下没有匹配的 GitHub Issue / 任务。'
-                : '尚未同步 GitHub Issue；如已授权 GitHub 连接器，可点击上方「同步 GitHub」。'}
+                ? t('noMatchingIssues')
+                : t('notSyncedIssuesHint')}
             </div>
           )}
         </div>
@@ -201,7 +210,7 @@ export function TodosTab({
       {(source === 'all' || source === 'local') && (
         <div className="wb-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <h3 className="wb-section-title" style={{ margin: 0 }}>
-            {`本地待办 TaskThread (${filteredLocal.length})`}
+            {t('localTodosHeading', { count: filteredLocal.length })}
           </h3>
           {filteredLocal.map((row) => (
             <div
@@ -213,15 +222,15 @@ export function TodosTab({
               <div>
                 <div style={{ fontWeight: 600 }}>{row.title}</div>
                 <div style={{ fontSize: 12, color: 'var(--wb-text-muted)' }}>
-                  {`${row.project} · ${row.model} · ${statusLabel(row.status)}`}
+                  {`${row.project} · ${row.model} · ${statusLabel(row.status, t)}`}
                 </div>
               </div>
-              <span className="wb-link-btn">继续推进 →</span>
+              <span className="wb-link-btn">{t('continueAction')}</span>
             </div>
           ))}
           {filteredLocal.length === 0 && (
             <div style={{ fontSize: 12, color: 'var(--wb-text-muted)' }}>
-              当前没有本地待办 TaskThread
+              {t('noLocalTodos')}
             </div>
           )}
         </div>
