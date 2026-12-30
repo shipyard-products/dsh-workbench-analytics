@@ -1,6 +1,6 @@
 {
   "name": "@ai-workspace-lab/dsh-workbench-analytics",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Optional standalone Workbench Analytics Dashboard plugin for DeepSeek Harness (dsh), featuring KPI overview, 12-month contribution heatmap, 7-day workload trend, weekly rhythm, model analytics, todos, projects, and inbox.",
   "license": "Apache-2.0 AND LicenseRef-MITNC-1.0",
   "type": "module",
