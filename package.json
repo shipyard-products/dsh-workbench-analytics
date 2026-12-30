@@ -50,17 +50,18 @@
     },
     "compatibility": {
       "dshReleases": {
-        "0.3.0-rc.1": "compatible"
+        "0.3.0-rc.1": "compatible",
+        "0.4.0-rc.1": "compatible"
       },
-      "dsh": ">=0.3.0-rc.1 <0.4.0-0"
+      "dsh": ">=0.3.0-rc.1 <0.5.0-0"
     },
     "engines": {
-      "dsh": ">=0.3.0-rc.1 <0.4.0-0"
+      "dsh": ">=0.3.0-rc.1 <0.5.0-0"
     }
   },
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.3.0-rc.1 <0.4.0-0"
+    "dsh": ">=0.3.0-rc.1 <0.5.0-0"
   },
   "scripts": {
     "build": "tsdown",
@@ -79,19 +80,19 @@
     "dashboard"
   ],
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.2.0",
-    "@deepseek-ai/dsh-client-locale": ">=0.3.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-client-ui-renderer": ">=0.3.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-host-webserver": ">=0.3.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/schemastery": "~3.20.0",
+    "@deepseek-ai/cordis": ">=4.2.0 <5.0.0",
+    "@deepseek-ai/dsh-client-locale": ">=0.3.0-rc.1 <0.5.0-0",
+    "@deepseek-ai/dsh-client-ui-renderer": ">=0.3.0-rc.1 <0.5.0-0",
+    "@deepseek-ai/dsh-host-webserver": ">=0.3.0-rc.1 <0.5.0-0",
+    "@deepseek-ai/schemastery": ">=3.20.0 <4.0.0",
     "react": "^18.2.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.2.0",
-    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.1",
-    "@deepseek-ai/schemastery": "~3.20.0",
+    "@deepseek-ai/cordis": "^4.3.0",
+    "@deepseek-ai/dsh-client-locale": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-host-webserver": "0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "^3.21.0",
     "@types/node": "^22.15.0",
     "@types/react": "^18.3.1",
     "@types/react-dom": "^18.3.1",
