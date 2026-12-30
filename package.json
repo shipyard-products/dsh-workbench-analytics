@@ -1,8 +1,8 @@
 {
   "name": "@ai-workspace-lab/dsh-workbench-analytics",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Optional standalone Workbench Analytics Dashboard plugin for DeepSeek Harness (dsh), featuring KPI overview, 12-month contribution heatmap, 7-day workload trend, weekly rhythm, model analytics, todos, projects, and inbox.",
-  "license": "MIT",
+  "license": "Apache-2.0 AND LicenseRef-MITNC-1.0",
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
@@ -23,7 +23,10 @@
     "cordis.patch.yml",
     "README.md",
     "README.zh.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE",
+    "docs/screenshots",
+    "LICENSE-MITNC-1.0"
   ],
   "publishConfig": {
     "access": "public"
@@ -77,14 +80,15 @@
     "xworkmate",
     "workbench",
     "analytics",
-    "dashboard"
+    "dashboard",
+    "dshmarket"
   ],
   "peerDependencies": {
-    "@deepseek-ai/cordis": ">=4.2.0 <5.0.0",
+    "@deepseek-ai/cordis": "^4.3.0",
     "@deepseek-ai/dsh-client-locale": ">=0.3.0-rc.1 <0.5.0-0",
     "@deepseek-ai/dsh-client-ui-renderer": ">=0.3.0-rc.1 <0.5.0-0",
     "@deepseek-ai/dsh-host-webserver": ">=0.3.0-rc.1 <0.5.0-0",
-    "@deepseek-ai/schemastery": ">=3.20.0 <4.0.0",
+    "@deepseek-ai/schemastery": "^3.21.0",
     "react": "^18.2.0"
   },
   "devDependencies": {
