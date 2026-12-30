@@ -57,4 +57,7 @@ dsh plugin add @ai-workspace-lab/dsh-workbench-analytics
 
 ## 关于 XWorkmate
 
+
+Powered by [XWork Technologies 官网](https://xworktech.com/)
+
 [XWorkmate](https://xworktech.com/products/xworkmate/) 是开源 DeepSeek Harness 发行版。本插件面向 XWorkmate v1.2.7 搭配 DSH 0.4.0-rc.1，可在 Desktop / Cloud-Web 中按需启用，采用 Apache-2.0 + MITNC-1.0 附加条款，遵循 No-Anthropic 声明。
