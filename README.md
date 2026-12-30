@@ -1,36 +1,58 @@
-# @ai-workspace-lab/dsh-workbench-analytics
+[English](./README.md) | [简体中文](./README.zh.md)
 
-Optional standalone Workbench Analytics Dashboard plugin for **DeepSeek Harness (`dsh`)** and **XWorkmate**.
+# Workbench Analytics
 
-- **Non-built-in / Optional**: Designed to be installed, enabled, disabled, or uninstalled independently via `dshmarket` or `dsh` profile configuration without modifying core distro manifests.
-- **6 Views**: Overview (`数据总览`), Model Analytics (`模型分析`), My Todos (`我的待办`), Projects (`项目 / 专项`), Task Board (`任务看板`), and Inbox (`收件箱`).
-- **Merged Task Board Tab**: Native 5-column Kanban board (`待规划` / `待办` / `进行中` / `已完成` / `已失败`) inside `工作台`, migrating legacy `task-board/ledger-v2.json` tasks while keeping `自动化任务` (`schedules`) independent.
-- **GitHub Connector Sync**: Uses configured `@ai-workspace-lab/dsh-connectors` (`github`) Host credentials cleanly on the Host side (never exposing tokens to the browser) to sync **Organizations**, **Projects v2 / Repositories**, and **Issues / Checklist Tasks** directly into `工作台` and `任务看板`.
-- **Live Host Aggregation**: Reads local `DSH_HOME/sessions/` records (`.jsonl` and multi-frame `.v4.jsonl.zstd`) via desktop-verified HTTP routes (`/plugins/workbench-analytics/{summary,board,board/sync-github,github/*}`).
+![XWorkmate v1.2.7](https://img.shields.io/badge/XWorkmate-v1.2.7-1455aa) ![DSH 0.4.0-rc.1](https://img.shields.io/badge/DSH-0.4.0--rc.1-1455aa) ![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-087554) ![No-Anthropic](https://img.shields.io/badge/No--Anthropic-087554) ![Desktop / Cloud-Web](https://img.shields.io/badge/Desktop-Cloud--Web-485569)
 
+See which models used the most tokens this week and follow up on unfinished work in the same dashboard.
 
-## Screenshots
+## Showcase
 
-![XWorkmate Workbench Analytics Dashboard](assets/screenshot-1.jpg)
+Plugin views rendered with sample sessions.
 
-## Quick Prompt（C+V 直接执行）
+![Activity overview and recent threads](docs/screenshots/overview.png)
 
-```text
-汇总我最近 7 天在 XWorkmate 的各模型线程数、Token 消耗与 GitHub 待办任务，按工作负荷排序并给出今日优先收口建议。
+![Token usage by model and project](docs/screenshots/models.png)
+
+## Features
+
+- Filter host sessions by the last 7 days, 30 days or all time. Compare the annual heatmap with the seven-day workload trend.
+- Break down token use by model and project. Open Todos, Projects or Inbox to review work behind the totals.
+- Move tasks across five board columns. The board imports legacy `task-board/ledger-v2.json` tasks and keeps schedules separate.
+- Optionally sync GitHub projects and issues via the host connector. Grant read access only to the repositories you need. No credentials belong in the browser or patch.
+
+## Installation
+
+```sh
+dsh plugin add @ai-workspace-lab/dsh-workbench-analytics
 ```
 
-## Development
+Once listed, search DSH Market (`dshmarket`) for `@ai-workspace-lab/dsh-workbench-analytics`, install it in the active profile, enable it and open Workbench.
 
-```bash
-pnpm install
-pnpm run typecheck
-pnpm run test
-pnpm run build
+For manual registration, use the bundled `cordis.patch.yml` once. Skip this step if the installer already applied it.
+
+```yaml
+- insert:
+    - id: workbench-analytics
+      name: '@ai-workspace-lab/dsh-workbench-analytics'
 ```
 
-## License
+The host reads `DSH_HOME/sessions/`. For GitHub sync, configure the GitHub connector in `@ai-workspace-lab/dsh-connectors` using the host credential store or a `GITHUB_TOKEN` environment reference.
 
-`MIT AND LicenseRef-MITNC-1.0`
+## Compatibility
 
-- Primary license: [MIT](LICENSE)
-- Supplemental addendum: [LICENSE-MITNC-1.0](LICENSE-MITNC-1.0) (NO CLAUDE License / `MITNC-1.0`, referencing <https://github.com/the-shop/mitnc>; applies to Shipyard Products original works and modifications only while preserving upstream/third-party notices).
+| Component | Target |
+| --- | --- |
+| DSH | 0.4.0-rc.1 |
+| XWorkmate | v1.2.7 |
+| Node.js | ≥22 |
+| Desktop | Local DSH host |
+| Cloud-Web | Requires host plugin routes and web client injection. Live validation pending. |
+
+## License & Compliance
+
+[Apache-2.0](./LICENSE) · **No-Anthropic**. The plugin requires no Anthropic SDK or model and does not invoke Claude Code. It does not save GitHub credentials in plaintext.
+
+## About XWorkmate
+
+[XWorkmate](https://xworktech.com/products/xworkmate/) is an open-source DeepSeek Harness distribution. This optional Desktop / Cloud-Web plugin targets XWorkmate v1.2.7 with DSH 0.4.0-rc.1 and follows Apache-2.0 and No-Anthropic.
