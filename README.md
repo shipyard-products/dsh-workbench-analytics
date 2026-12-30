@@ -57,4 +57,7 @@ The addendum restricts certain parties and applies only to Shipyard original wor
 
 ## About XWorkmate
 
+
+Powered by [XWork Technologies 官网](https://xworktech.com/)
+
 [XWorkmate](https://xworktech.com/products/xworkmate/) is an open-source DeepSeek Harness distribution. This optional Desktop / Cloud-Web plugin targets XWorkmate v1.2.7 with DSH 0.4.0-rc.1 and uses Apache-2.0 + MITNC-1.0 and adheres to No-Anthropic.
