@@ -243,6 +243,11 @@ body[data-ds-dark-theme] .wb-new-btn {
   margin-bottom: 6px;
 }
 
+.wb-heatmap-months span {
+  white-space: nowrap;
+  overflow: visible;
+}
+
 .wb-heatmap-grid {
   display: grid;
   grid-template-columns: 36px repeat(52, minmax(9px, 1fr));
@@ -253,6 +258,7 @@ body[data-ds-dark-theme] .wb-new-btn {
 .wb-heatmap-day-label {
   font-size: 11px;
   color: var(--wb-text-muted);
+  white-space: nowrap;
 }
 
 .wb-heat-cell {
@@ -906,6 +912,11 @@ body[data-ds-dark-theme] .wb-ma-root {
   gap: 3px;
   font-size: 10.5px;
   color: var(--wb-text-muted);
+}
+
+.wb-ma-cal-months span {
+  white-space: nowrap;
+  overflow: visible;
 }
 
 .wb-ma-cal-grid {

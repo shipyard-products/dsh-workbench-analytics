@@ -4,7 +4,7 @@ import type {
   ModelAnalyticsSummary,
   SessionCallRecord,
 } from '../types.js'
-import { formatReasoningEffortLabel, SLOW_REQUEST_THRESHOLD_MS } from '../model-analytics.js'
+import { SLOW_REQUEST_THRESHOLD_MS } from '../model-analytics.js'
 import {
   ActivityHeatmapCard,
   DonutDistributionCard,
@@ -16,6 +16,23 @@ import {
   shortModelName,
   type DonutCardItem,
 } from './ModelAnalyticsCharts.js'
+import { useWorkbenchT, type WorkbenchTranslate } from './locales.js'
+
+function localizedEffortLabel(effort: string, t: WorkbenchTranslate): string {
+  switch (effort) {
+    case 'max': return t('effortMax')
+    case 'high': return t('effortHigh')
+    case 'medium': return t('effortMedium')
+    case 'low': return t('effortLow')
+    default: return t('effortNone')
+  }
+}
+
+function localizedSourceLabel(slice: DistributionSlice, t: WorkbenchTranslate): string {
+  if (slice.key === 'compaction') return t('maSourceCompaction')
+  if (slice.key === 'conversation') return t('maSourceConversation')
+  return slice.label
+}
 
 const PAGE_SIZE = 20
 
@@ -68,6 +85,9 @@ export function ModelAnalyticsTab({
   readonly analytics?: ModelAnalyticsSummary
   readonly onOpenSession?: (sessionId: string) => void
 }): ReactElement {
+  const t = useWorkbenchT()
+  const compactMode = t('compactMode')
+  const localeCode = t('localeCode')
   const [modelMetric, setModelMetric] = useState<'token' | 'calls'>('token')
   const [projectMetric, setProjectMetric] = useState<'token' | 'calls'>('token')
   const [reasoningMetric, setReasoningMetric] = useState<'token' | 'calls'>('token')
@@ -130,9 +150,9 @@ export function ModelAnalyticsTab({
     return (
       <div className="wb-ma-root" data-wb-panel="models">
         <div className="wb-card wb-ma-empty-state">
-          <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>暂无模型调用分析数据</div>
+          <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>{t('maEmptyTitle')}</div>
           <div style={{ fontSize: 12, color: 'var(--wb-text-muted)' }}>
-            当前时间范围内尚未记录到模型请求与 Token 消耗；发起对话后这里将展示小时趋势、分时活跃、分布构成与请求明细。
+            {t('maEmptyDesc')}
           </div>
         </div>
       </div>
@@ -151,7 +171,9 @@ export function ModelAnalyticsTab({
     shortModelName(s.label),
   )
   const projectDonutItems = toDonutItems(analytics.projectDistribution, projectMetric)
-  const reasoningDonutItems = toDonutItems(analytics.reasoningDistribution, reasoningMetric)
+  const reasoningDonutItems = toDonutItems(analytics.reasoningDistribution, reasoningMetric, (s) =>
+    localizedEffortLabel(s.key, t),
+  )
 
   const comp = analytics.tokenComposition
   const compSum =
@@ -166,28 +188,28 @@ export function ModelAnalyticsTab({
       ? [
           {
             key: 'cacheRead',
-            label: '缓存读取',
+            label: t('maCacheRead'),
             value: comp.cacheReadTokens,
             sharePercent: compSum > 0 ? Number(((comp.cacheReadTokens / compSum) * 100).toFixed(1)) : 0,
             color: '#3b82f6',
           },
           {
             key: 'uncachedInput',
-            label: '未缓存输入',
+            label: t('maUncachedInput'),
             value: comp.uncachedInputTokens,
             sharePercent: compSum > 0 ? Number(((comp.uncachedInputTokens / compSum) * 100).toFixed(1)) : 0,
             color: '#cbd5e1',
           },
           {
             key: 'replyOutput',
-            label: '回复输出',
+            label: t('maReplyOutput'),
             value: comp.replyOutputTokens,
             sharePercent: compSum > 0 ? Number(((comp.replyOutputTokens / compSum) * 100).toFixed(1)) : 0,
             color: '#10b981',
           },
           {
             key: 'reasoningOutput',
-            label: '思考输出',
+            label: t('maReasoningOutput'),
             value: comp.reasoningOutputTokens,
             sharePercent: compSum > 0 ? Number(((comp.reasoningOutputTokens / compSum) * 100).toFixed(1)) : 0,
             color: '#8b5cf6',
@@ -196,7 +218,7 @@ export function ModelAnalyticsTab({
             ? [
                 {
                   key: 'cacheWrite',
-                  label: '缓存写入',
+                  label: t('maCacheWrite'),
                   value: comp.cacheWriteTokens,
                   sharePercent:
                     compSum > 0 ? Number(((comp.cacheWriteTokens / compSum) * 100).toFixed(1)) : 0,
@@ -205,7 +227,7 @@ export function ModelAnalyticsTab({
               ]
             : []),
         ].filter((item) => item.value > 0 || item.key !== 'cacheWrite')
-      : toDonutItems(analytics.sourceDistribution, 'token').slice()
+      : toDonutItems(analytics.sourceDistribution, 'token', (s) => localizedSourceLabel(s, t)).slice()
 
   return (
     <div className="wb-ma-root" data-wb-panel="models">
@@ -213,16 +235,19 @@ export function ModelAnalyticsTab({
       <div className="wb-ma-kpi-grid" data-wb-ma-kpis="true">
         <div className="wb-card wb-ma-kpi-card" title={`${kpis.totalTokens.toLocaleString('en-US')} tokens`}>
           <div className="wb-ma-kpi-head">
-            <span className="wb-ma-kpi-label">总 Token</span>
+            <span className="wb-ma-kpi-label">{t('maKpiTotal')}</span>
             {totalDelta && (
               <span className="wb-ma-delta" data-tone={totalDelta.tone}>
                 {totalDelta.text}
               </span>
             )}
           </div>
-          <div className="wb-ma-kpi-value">{formatZhCompact(kpis.totalTokens)}</div>
+          <div className="wb-ma-kpi-value">{formatZhCompact(kpis.totalTokens, compactMode)}</div>
           <div className="wb-ma-kpi-sub">
-            {`${formatInteger(kpis.totalCalls)} 次 · ${formatInteger(kpis.conversationCount)} 对话`}
+            {t('maKpiCallsSub', {
+              calls: formatInteger(kpis.totalCalls),
+              conversations: formatInteger(kpis.conversationCount),
+            })}
           </div>
         </div>
 
@@ -231,31 +256,34 @@ export function ModelAnalyticsTab({
           title={`${kpis.uncachedInputTokens.toLocaleString('en-US')} tokens`}
         >
           <div className="wb-ma-kpi-head">
-            <span className="wb-ma-kpi-label">输入 Token</span>
+            <span className="wb-ma-kpi-label">{t('maKpiInput')}</span>
             {inputDelta && (
               <span className="wb-ma-delta" data-tone={inputDelta.tone}>
                 {inputDelta.text}
               </span>
             )}
           </div>
-          <div className="wb-ma-kpi-value">{formatZhCompact(kpis.uncachedInputTokens)}</div>
-          <div className="wb-ma-kpi-sub">{`占总量 ${kpis.inputSharePercent}%`}</div>
+          <div className="wb-ma-kpi-value">{formatZhCompact(kpis.uncachedInputTokens, compactMode)}</div>
+          <div className="wb-ma-kpi-sub">{t('maKpiInputShare', { pct: kpis.inputSharePercent })}</div>
         </div>
 
         <div className="wb-card wb-ma-kpi-card" title={`${kpis.outputTokens.toLocaleString('en-US')} tokens`}>
           <div className="wb-ma-kpi-head">
-            <span className="wb-ma-kpi-label">输出 Token</span>
+            <span className="wb-ma-kpi-label">{t('maKpiOutput')}</span>
             {outputDelta && (
               <span className="wb-ma-delta" data-tone={outputDelta.tone}>
                 {outputDelta.text}
               </span>
             )}
           </div>
-          <div className="wb-ma-kpi-value">{formatZhCompact(kpis.outputTokens)}</div>
+          <div className="wb-ma-kpi-value">{formatZhCompact(kpis.outputTokens, compactMode)}</div>
           <div className="wb-ma-kpi-sub">
             {kpis.reasoningTokens > 0
-              ? `含思考 ${formatZhCompact(kpis.reasoningTokens)} (${kpis.reasoningShareOfOutputPercent}%)`
-              : `回复输出 ${formatZhCompact(kpis.replyOutputTokens)}`}
+              ? t('maKpiReasoningSub', {
+                  val: formatZhCompact(kpis.reasoningTokens, compactMode),
+                  pct: kpis.reasoningShareOfOutputPercent,
+                })
+              : t('maKpiReplySub', { val: formatZhCompact(kpis.replyOutputTokens, compactMode) })}
           </div>
         </div>
 
@@ -264,20 +292,22 @@ export function ModelAnalyticsTab({
           title={`${kpis.cacheReadTokens.toLocaleString('en-US')} tokens`}
         >
           <div className="wb-ma-kpi-head">
-            <span className="wb-ma-kpi-label">缓存 Token</span>
+            <span className="wb-ma-kpi-label">{t('maKpiCache')}</span>
             {cacheDelta && (
               <span className="wb-ma-delta" data-tone={cacheDelta.tone}>
                 {cacheDelta.text}
               </span>
             )}
           </div>
-          <div className="wb-ma-kpi-value">{formatZhCompact(kpis.cacheReadTokens)}</div>
-          <div className="wb-ma-kpi-sub">{`非缓存 ${formatZhCompact(kpis.nonCachedTokens)}`}</div>
+          <div className="wb-ma-kpi-value">{formatZhCompact(kpis.cacheReadTokens, compactMode)}</div>
+          <div className="wb-ma-kpi-sub">
+            {t('maKpiNonCachedSub', { val: formatZhCompact(kpis.nonCachedTokens, compactMode) })}
+          </div>
         </div>
 
         <div className="wb-card wb-ma-kpi-card">
           <div className="wb-ma-kpi-head">
-            <span className="wb-ma-kpi-label">缓存命中率</span>
+            <span className="wb-ma-kpi-label">{t('maKpiHitRate')}</span>
             {hitDelta && (
               <span className="wb-ma-delta" data-tone={hitDelta.tone}>
                 {hitDelta.text}
@@ -288,7 +318,10 @@ export function ModelAnalyticsTab({
             {kpis.cacheHitRatePercent !== null ? `${kpis.cacheHitRatePercent}%` : '—'}
           </div>
           <div className="wb-ma-kpi-sub">
-            {`${kpis.avgTokensPerSec !== null ? `${kpis.avgTokensPerSec} tok/s` : '— tok/s'} · 首字 ${formatDurationSec(kpis.avgTtftMs)}`}
+            {t('maKpiTtftSub', {
+              speed: kpis.avgTokensPerSec !== null ? `${kpis.avgTokensPerSec} tok/s` : '— tok/s',
+              ttft: formatDurationSec(kpis.avgTtftMs),
+            })}
           </div>
         </div>
       </div>
@@ -306,17 +339,17 @@ export function ModelAnalyticsTab({
       <div className="wb-ma-grid-2">
         <DonutDistributionCard
           dataTestId="model-distribution"
-          title="模型分布"
-          centerTitle={modelMetric === 'token' ? 'Token' : '调用'}
+          title={t('maModelDist')}
+          centerTitle={modelMetric === 'token' ? t('maMetricToken') : t('maMetricCalls')}
           centerValue={
             modelMetric === 'token'
-              ? formatZhCompact(kpis.totalTokens)
+              ? formatZhCompact(kpis.totalTokens, compactMode)
               : formatInteger(kpis.totalCalls)
           }
           items={modelDonutItems}
           toggleOptions={[
-            { id: 'token', label: 'Token' },
-            { id: 'calls', label: '调用' },
+            { id: 'token', label: t('maMetricToken') },
+            { id: 'calls', label: t('maMetricCalls') },
           ]}
           activeToggle={modelMetric}
           onToggleChange={(id) => setModelMetric(id === 'calls' ? 'calls' : 'token')}
@@ -332,17 +365,17 @@ export function ModelAnalyticsTab({
 
         <DonutDistributionCard
           dataTestId="project-distribution"
-          title="项目分布"
-          centerTitle={projectMetric === 'token' ? 'Token' : '调用'}
+          title={t('maProjectDist')}
+          centerTitle={projectMetric === 'token' ? t('maMetricToken') : t('maMetricCalls')}
           centerValue={
             projectMetric === 'token'
-              ? formatZhCompact(kpis.totalTokens)
+              ? formatZhCompact(kpis.totalTokens, compactMode)
               : formatInteger(kpis.totalCalls)
           }
           items={projectDonutItems}
           toggleOptions={[
-            { id: 'token', label: 'Token' },
-            { id: 'calls', label: '调用' },
+            { id: 'token', label: t('maMetricToken') },
+            { id: 'calls', label: t('maMetricCalls') },
           ]}
           activeToggle={projectMetric}
           onToggleChange={(id) => setProjectMetric(id === 'calls' ? 'calls' : 'token')}
@@ -360,17 +393,17 @@ export function ModelAnalyticsTab({
       <div className="wb-ma-grid-2">
         <DonutDistributionCard
           dataTestId="reasoning-distribution"
-          title="推理强度分布"
-          centerTitle={reasoningMetric === 'token' ? 'Token' : '调用'}
+          title={t('maReasoningDist')}
+          centerTitle={reasoningMetric === 'token' ? t('maMetricToken') : t('maMetricCalls')}
           centerValue={
             reasoningMetric === 'token'
-              ? formatZhCompact(kpis.totalTokens)
+              ? formatZhCompact(kpis.totalTokens, compactMode)
               : formatInteger(kpis.totalCalls)
           }
           items={reasoningDonutItems}
           toggleOptions={[
-            { id: 'token', label: 'Token' },
-            { id: 'calls', label: '调用' },
+            { id: 'token', label: t('maMetricToken') },
+            { id: 'calls', label: t('maMetricCalls') },
           ]}
           activeToggle={reasoningMetric}
           onToggleChange={(id) => setReasoningMetric(id === 'calls' ? 'calls' : 'token')}
@@ -385,13 +418,13 @@ export function ModelAnalyticsTab({
 
         <DonutDistributionCard
           dataTestId="token-composition"
-          title="Token 构成"
-          centerTitle={compMode === 'token' ? 'Token' : '来源'}
-          centerValue={formatZhCompact(compMode === 'token' ? compSum : kpis.totalTokens)}
+          title={t('maTokenComp')}
+          centerTitle={compMode === 'token' ? t('maMetricToken') : t('maLegendSource')}
+          centerValue={formatZhCompact(compMode === 'token' ? compSum : kpis.totalTokens, compactMode)}
           items={tokenCompositionItems}
           toggleOptions={[
-            { id: 'token', label: 'Token' },
-            { id: 'source', label: '来源' },
+            { id: 'token', label: t('maMetricToken') },
+            { id: 'source', label: t('maLegendSource') },
           ]}
           activeToggle={compMode}
           onToggleChange={(id) => setCompMode(id === 'source' ? 'source' : 'token')}
@@ -409,24 +442,24 @@ export function ModelAnalyticsTab({
         <div className="wb-ma-records-head">
           <div className="wb-ma-records-controls">
             <h3 className="wb-ma-card-title" style={{ marginRight: 6 }}>
-              详细记录
+              {t('maDetailedRecords')}
             </h3>
             <input
               type="search"
               className="wb-input wb-ma-search"
-              placeholder="筛选对话、模型、项目或报错..."
-              aria-label="筛选详细记录"
+              placeholder={t('maSearchRecordsPlaceholder')}
+              aria-label={t('maSearchRecordsAria')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
-            <div className="wb-ma-pills" role="group" aria-label="记录筛选">
+            <div className="wb-ma-pills" role="group" aria-label={t('maRecordsFilterAria')}>
               <button
                 type="button"
                 className="wb-ma-pill"
                 data-active={recordFilter === 'all' ? 'true' : 'false'}
                 onClick={() => setRecordFilter('all')}
               >
-                全部
+                {t('maFilterAll')}
               </button>
               <button
                 type="button"
@@ -434,7 +467,7 @@ export function ModelAnalyticsTab({
                 data-active={recordFilter === 'error' ? 'true' : 'false'}
                 onClick={() => setRecordFilter('error')}
               >
-                {`仅异常 ${formatInteger(analytics.errorRecordCount)}`}
+                {t('maFilterError', { count: formatInteger(analytics.errorRecordCount) })}
               </button>
               <button
                 type="button"
@@ -442,7 +475,7 @@ export function ModelAnalyticsTab({
                 data-active={recordFilter === 'slow' ? 'true' : 'false'}
                 onClick={() => setRecordFilter('slow')}
               >
-                {`慢请求 ${formatInteger(analytics.slowRecordCount)}`}
+                {t('maFilterSlow', { count: formatInteger(analytics.slowRecordCount) })}
               </button>
             </div>
 
@@ -451,9 +484,9 @@ export function ModelAnalyticsTab({
                 type="button"
                 className="wb-ma-filter-chip"
                 onClick={() => setSelectedModel(null)}
-                title="点击清除模型筛选"
+                title={t('maClearModelFilter')}
               >
-                {`模型: ${shortModelName(selectedModel)} ×`}
+                {t('maChipModel', { name: shortModelName(selectedModel) })}
               </button>
             )}
             {selectedProject && (
@@ -461,26 +494,30 @@ export function ModelAnalyticsTab({
                 type="button"
                 className="wb-ma-filter-chip"
                 onClick={() => setSelectedProject(null)}
-                title="点击清除项目筛选"
+                title={t('maClearProjectFilter')}
               >
-                {`项目: ${selectedProject} ×`}
+                {t('maChipProject', { name: selectedProject })}
               </button>
             )}
           </div>
 
           <span className="wb-ma-records-count">
             {totalFiltered > 0
-              ? `显示 ${startOffset + 1}–${Math.min(startOffset + PAGE_SIZE, totalFiltered)} 条，共 ${formatInteger(
-                  analytics.totalRecordCount > totalFiltered && !searchQuery && recordFilter === 'all' && !selectedModel && !selectedProject
-                    ? analytics.totalRecordCount
-                    : totalFiltered,
-                )} 条`
-              : '共 0 条'}
+              ? t('maRecordsRange', {
+                  start: startOffset + 1,
+                  end: Math.min(startOffset + PAGE_SIZE, totalFiltered),
+                  total: formatInteger(
+                    analytics.totalRecordCount > totalFiltered && !searchQuery && recordFilter === 'all' && !selectedModel && !selectedProject
+                      ? analytics.totalRecordCount
+                      : totalFiltered,
+                  ),
+                })
+              : t('maRecordsZero')}
           </span>
         </div>
 
         <p className="wb-ma-records-hint">
-          点击任意行可查看单次请求的延迟拆分、思考/回复输出与原始报错
+          {t('maRecordsHint')}
         </p>
 
         <div className="wb-table-wrap">
@@ -503,16 +540,16 @@ export function ModelAnalyticsTab({
                     className="wb-ma-sort-btn"
                     onClick={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
                   >
-                    {`时间 ${sortOrder === 'desc' ? '↓' : '↑'}`}
+                    {`${t('maColTime')} ${sortOrder === 'desc' ? '↓' : '↑'}`}
                   </button>
                 </th>
-                <th>模型</th>
-                <th>项目 / 对话</th>
-                <th className="wb-ma-num-col">输入 TOKEN</th>
-                <th className="wb-ma-num-col">输出 TOKEN</th>
-                <th className="wb-ma-num-col">缓存 TOKEN</th>
-                <th className="wb-ma-num-col">命中率</th>
-                <th className="wb-ma-num-col">耗时 / 状态</th>
+                <th>{t('maColModel')}</th>
+                <th>{t('maColProjectSession')}</th>
+                <th className="wb-ma-num-col">{t('maColInputToken')}</th>
+                <th className="wb-ma-num-col">{t('maColOutputToken')}</th>
+                <th className="wb-ma-num-col">{t('maColCacheToken')}</th>
+                <th className="wb-ma-num-col">{t('maColHitRate')}</th>
+                <th className="wb-ma-num-col">{t('maColDurationStatus')}</th>
               </tr>
             </thead>
             <tbody>
@@ -531,7 +568,7 @@ export function ModelAnalyticsTab({
                       data-status={row.status}
                       onClick={() => setExpandedRowId((prev) => (prev === row.id ? null : row.id))}
                     >
-                      <td className="wb-ma-time-cell">{formatRecordTime(row.timestampMs)}</td>
+                      <td className="wb-ma-time-cell">{formatRecordTime(row.timestampMs, localeCode)}</td>
                       <td title={row.model} style={{ fontWeight: 600 }}>
                         {displayModel}
                       </td>
@@ -553,7 +590,7 @@ export function ModelAnalyticsTab({
                       <td className="wb-ma-num-col">
                         {row.status === 'error' ? (
                           <span className="wb-ma-err-badge" title={row.errorMessage}>
-                            {row.errorStatus ? `异常 ${row.errorStatus}` : '异常'}
+                            {row.errorStatus ? t('maErrorBadgeStatus', { status: row.errorStatus }) : t('maErrorBadge')}
                           </span>
                         ) : (
                           <span className={isSlow ? 'wb-ma-slow-text' : undefined}>
@@ -569,30 +606,32 @@ export function ModelAnalyticsTab({
                           <div className="wb-ma-detail-panel">
                             <div className="wb-ma-detail-grid">
                               <div>
-                                <div className="wb-ma-detail-label">延迟与速率拆分</div>
+                                <div className="wb-ma-detail-label">{t('maLatencyBreakdown')}</div>
                                 <div className="wb-ma-detail-chips">
-                                  <span>{`首字 TTFT: ${formatDurationSec(row.ttftMs)}`}</span>
-                                  <span>{`思考耗时: ${formatDurationSec(row.thinkingMs)}`}</span>
-                                  <span>{`回复生成: ${formatDurationSec(row.generationMs)}`}</span>
-                                  <span>{`总耗时: ${formatDurationSec(row.durationMs)}`}</span>
+                                  <span>{t('maDetailTtft', { val: formatDurationSec(row.ttftMs) })}</span>
+                                  <span>{t('maDetailThinking', { val: formatDurationSec(row.thinkingMs) })}</span>
+                                  <span>{t('maDetailGeneration', { val: formatDurationSec(row.generationMs) })}</span>
+                                  <span>{t('maDetailDuration', { val: formatDurationSec(row.durationMs) })}</span>
                                   <span>
-                                    {`输出速度: ${row.tokensPerSec !== null ? `${row.tokensPerSec} tok/s` : '—'}`}
+                                    {t('maDetailSpeed', { val: row.tokensPerSec !== null ? `${row.tokensPerSec} tok/s` : '—' })}
                                   </span>
-                                  <span>{`推理强度: ${formatReasoningEffortLabel(row.reasoningEffort)}`}</span>
+                                  <span>{t('maDetailEffort', { val: localizedEffortLabel(row.reasoningEffort, t) })}</span>
                                   <span>
-                                    {`调用来源: ${row.sourceKind === 'compaction' ? '上下文压缩' : '主对话'}`}
+                                    {t('maDetailSource', {
+                                      val: row.sourceKind === 'compaction' ? t('maSourceCompaction') : t('maSourceConversation'),
+                                    })}
                                   </span>
                                 </div>
                               </div>
 
                               <div>
-                                <div className="wb-ma-detail-label">Token 明细</div>
+                                <div className="wb-ma-detail-label">{t('maTokenBreakdown')}</div>
                                 <div className="wb-ma-detail-chips">
-                                  <span>{`未缓存输入: ${formatInteger(row.uncachedInputTokens)}`}</span>
-                                  <span>{`缓存读取: ${formatInteger(row.cacheReadTokens)}`}</span>
-                                  <span>{`缓存写入: ${formatInteger(row.cacheWriteTokens)}`}</span>
-                                  <span>{`回复输出: ${formatInteger(row.replyOutputTokens)}`}</span>
-                                  <span>{`思考输出: ${formatInteger(row.reasoningTokens)}`}</span>
+                                  <span>{t('maDetailUncachedInput', { val: formatInteger(row.uncachedInputTokens) })}</span>
+                                  <span>{t('maDetailCacheRead', { val: formatInteger(row.cacheReadTokens) })}</span>
+                                  <span>{t('maDetailCacheWrite', { val: formatInteger(row.cacheWriteTokens) })}</span>
+                                  <span>{t('maDetailReplyOutput', { val: formatInteger(row.replyOutputTokens) })}</span>
+                                  <span>{t('maDetailReasoningOutput', { val: formatInteger(row.reasoningTokens) })}</span>
                                 </div>
                               </div>
                             </div>
@@ -601,13 +640,13 @@ export function ModelAnalyticsTab({
                               <div className="wb-ma-detail-snippets">
                                 {row.reasoningPreview && (
                                   <div className="wb-ma-snippet">
-                                    <strong>思考摘要：</strong>
+                                    <strong>{t('maReasoningPreview')}</strong>
                                     <span>{row.reasoningPreview}</span>
                                   </div>
                                 )}
                                 {row.replyPreview && (
                                   <div className="wb-ma-snippet">
-                                    <strong>回复摘要：</strong>
+                                    <strong>{t('maReplyPreview')}</strong>
                                     <span>{row.replyPreview}</span>
                                   </div>
                                 )}
@@ -617,11 +656,11 @@ export function ModelAnalyticsTab({
                             {row.status === 'error' && (
                               <div className="wb-ma-error-box">
                                 <strong>
-                                  {`原始报错${row.errorCode ? ` (${row.errorCode})` : ''}${
+                                  {`${t('maRawError')}${row.errorCode ? ` (${row.errorCode})` : ''}${
                                     row.errorStatus ? ` · HTTP ${row.errorStatus}` : ''
                                   }`}
                                 </strong>
-                                <div>{row.errorMessage || '未知请求错误'}</div>
+                                <div>{row.errorMessage || t('maUnknownError')}</div>
                               </div>
                             )}
 
@@ -635,7 +674,7 @@ export function ModelAnalyticsTab({
                                     onOpenSession(row.sessionId)
                                   }}
                                 >
-                                  打开原对话 →
+                                  {t('maOpenSession')}
                                 </button>
                               </div>
                             )}
@@ -653,7 +692,7 @@ export function ModelAnalyticsTab({
                     colSpan={8}
                     style={{ textAlign: 'center', color: 'var(--wb-text-muted)', padding: '22px 10px' }}
                   >
-                    没有符合当前筛选条件的请求记录
+                    {t('maNoMatchingRecords')}
                   </td>
                 </tr>
               )}
@@ -669,10 +708,10 @@ export function ModelAnalyticsTab({
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
-              上一页
+              {t('maPrevPage')}
             </button>
             <span style={{ fontSize: 12, color: 'var(--wb-text-muted)' }}>
-              {`第 ${safePage} / ${totalPages} 页`}
+              {t('maPageStatus', { page: safePage, total: totalPages })}
             </span>
             <button
               type="button"
@@ -680,7 +719,7 @@ export function ModelAnalyticsTab({
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             >
-              下一页
+              {t('maNextPage')}
             </button>
           </div>
         )}

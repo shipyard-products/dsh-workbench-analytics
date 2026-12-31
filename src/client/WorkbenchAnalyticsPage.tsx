@@ -13,6 +13,17 @@ import { ProjectsTab } from './ProjectsTab.js'
 import { TaskBoardTab } from './TaskBoardTab.js'
 import { TodosTab } from './TodosTab.js'
 import { createHttpWorkbenchTransport, type WorkbenchClientTransport } from './transport.js'
+import {
+  defaultZhTranslate,
+  localizeAiSuggestion,
+  localizeInboxTitle,
+  localizeMonthLabel,
+  localizeWeekdayLabel,
+  WorkbenchTranslateContext,
+  useWorkbenchT,
+  type WorkbenchLocaleKey,
+  type WorkbenchTranslate,
+} from './locales.js'
 
 export type { WorkbenchClientTransport }
 export { createHttpWorkbenchTransport }
@@ -27,27 +38,28 @@ export interface WorkbenchAnalyticsPageProps {
   readonly onOpenSession?: (sessionId: string) => void
   readonly onCreateSession?: () => void
   readonly onStartPrompt?: (prompt: string) => void
+  readonly t?: WorkbenchTranslate
 }
 
-const TABS: readonly { id: WorkbenchTabId; label: string }[] = [
-  { id: 'overview', label: '数据总览' },
-  { id: 'models', label: '模型分析' },
-  { id: 'todos', label: '我的待办' },
-  { id: 'projects', label: '项目 / 专项' },
-  { id: 'board', label: '任务看板' },
-  { id: 'inbox', label: '收件箱' },
+const TABS: readonly { id: WorkbenchTabId }[] = [
+  { id: 'overview' },
+  { id: 'models' },
+  { id: 'todos' },
+  { id: 'projects' },
+  { id: 'board' },
+  { id: 'inbox' },
 ]
 
-const RANGES: readonly { id: WorkbenchTimeRange; label: string }[] = [
-  { id: 'all', label: '全部' },
-  { id: '30d', label: '30日' },
-  { id: '7d', label: '7日' },
+const RANGES: readonly { id: WorkbenchTimeRange }[] = [
+  { id: 'all' },
+  { id: '30d' },
+  { id: '7d' },
 ]
 
-function statusLabel(status: 'pending' | 'in_progress' | 'completed'): string {
-  if (status === 'completed') return '已完成'
-  if (status === 'in_progress') return '推进中'
-  return '待处理'
+function statusLabel(status: 'pending' | 'in_progress' | 'completed', t: WorkbenchTranslate): string {
+  if (status === 'completed') return t('completed')
+  if (status === 'in_progress') return t('inProgress')
+  return t('pending')
 }
 
 function formatCompactTokens(value: number): string {
@@ -75,6 +87,7 @@ function WorkloadSparkline({
 }: {
   readonly points: WorkbenchAnalyticsSummary['workload7d']
 }): ReactElement {
+  const t = useWorkbenchT()
   const width = 256
   const height = 96
   const padX = 10
@@ -117,13 +130,13 @@ function WorkloadSparkline({
         )}
         {coords.map((c) => (
           <circle key={c.date} cx={c.x} cy={c.y} r="3" fill="var(--wb-accent)">
-            <title>{`${c.date} (周${c.label}): ${c.count} 线程 · ${c.tokens} tokens`}</title>
+            <title>{t('sparklineTitle', { date: c.date, day: localizeWeekdayLabel(c.label, t), count: c.count, tokens: c.tokens })}</title>
           </circle>
         ))}
       </svg>
       <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 6px 0', fontSize: 11, color: 'var(--wb-text-muted)' }}>
         {points.map((p) => (
-          <span key={p.date}>{p.label}</span>
+          <span key={p.date}>{localizeWeekdayLabel(p.label, t)}</span>
         ))}
       </div>
     </div>
@@ -135,6 +148,7 @@ function RhythmRing({
 }: {
   readonly rhythm: WorkbenchAnalyticsSummary['weeklyRhythm']
 }): ReactElement {
+  const t = useWorkbenchT()
   const radius = 32
   const circumference = 2 * Math.PI * radius
   const clamped = Math.max(0, Math.min(100, rhythm.rhythmIndex))
@@ -175,11 +189,11 @@ function RhythmRing({
         </text>
       </svg>
       <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr auto', gap: '7px 10px', fontSize: 12 }}>
-        <span style={{ color: 'var(--wb-text-muted)' }}>完成率</span>
+        <span style={{ color: 'var(--wb-text-muted)' }}>{t('completionRate')}</span>
         <strong>{`${rhythm.completionRate}%`}</strong>
-        <span style={{ color: 'var(--wb-text-muted)' }}>推进中</span>
+        <span style={{ color: 'var(--wb-text-muted)' }}>{t('inProgress')}</span>
         <strong>{rhythm.inProgressCount}</strong>
-        <span style={{ color: 'var(--wb-text-muted)' }}>节奏指数</span>
+        <span style={{ color: 'var(--wb-text-muted)' }}>{t('workRhythm')}</span>
         <strong>{`${clamped}%`}</strong>
       </div>
     </div>
@@ -196,7 +210,10 @@ export function WorkbenchAnalyticsPage({
   onOpenSession,
   onCreateSession,
   onStartPrompt,
+  t: suppliedT,
 }: WorkbenchAnalyticsPageProps): ReactElement {
+  const t: WorkbenchTranslate = suppliedT ?? defaultZhTranslate
+  const tr = t
   const [client] = useState<WorkbenchClientTransport>(
     () => transport ?? createHttpWorkbenchTransport(),
   )
@@ -273,19 +290,19 @@ export function WorkbenchAnalyticsPage({
   }, [initialBoard, initialGitHub, loadBoard, loadGitHubData, includeArchived])
 
   const handleCreateTask = async (input: TaskBoardCreateInput): Promise<void> => {
-    if (!client.createBoardTask) throw new Error('Task board creation unavailable')
+    if (!client.createBoardTask) throw new Error(tr('boardCreateUnavailable'))
     await client.createBoardTask(input)
     await loadBoard()
   }
 
   const handleUpdateTask = async (input: TaskBoardUpdateInput): Promise<void> => {
-    if (!client.updateBoardTask) throw new Error('Task board update unavailable')
+    if (!client.updateBoardTask) throw new Error(tr('boardUpdateUnavailable'))
     await client.updateBoardTask(input)
     await loadBoard()
   }
 
   const handleDeleteTask = async (id: string): Promise<void> => {
-    if (!client.deleteBoardTask) throw new Error('Task board delete unavailable')
+    if (!client.deleteBoardTask) throw new Error(tr('boardDeleteUnavailable'))
     await client.deleteBoardTask(id)
     await loadBoard()
   }
@@ -317,7 +334,7 @@ export function WorkbenchAnalyticsPage({
       )
       setBoard(res.board)
       setGithubData(res.github)
-      return `已从 GitHub 同步并导入 ${res.imported} 项、更新 ${res.updated} 项到任务看板`
+      return tr('syncDone', { imported: res.imported, updated: res.updated })
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err)
       setGithubSyncError(msg)
@@ -336,9 +353,10 @@ export function WorkbenchAnalyticsPage({
   const activeBoardCount = (board?.counts.todo ?? 0) + (board?.counts.in_progress ?? 0)
 
   return (
+    <WorkbenchTranslateContext.Provider value={tr}>
     <section className="wb-root" data-wb-dashboard="true">
       <header className="wb-topbar">
-        <nav className="wb-tabs" aria-label="工作台视图">
+        <nav className="wb-tabs" aria-label={tr('workbenchViews')}>
           {TABS.map((item) => (
             <button
               key={item.id}
@@ -348,7 +366,7 @@ export function WorkbenchAnalyticsPage({
               data-active={tab === item.id ? 'true' : 'false'}
               onClick={() => setTab(item.id)}
             >
-              {item.label}
+              {tr(item.id as WorkbenchLocaleKey)}
               {item.id === 'board' && activeBoardCount > 0 && (
                 <span style={{ marginLeft: 5, fontSize: 11, color: 'var(--wb-accent)' }}>
                   {activeBoardCount}
@@ -359,7 +377,7 @@ export function WorkbenchAnalyticsPage({
         </nav>
 
         <div className="wb-controls">
-          <div className="wb-segmented" role="group" aria-label="时间范围">
+          <div className="wb-segmented" role="group" aria-label={tr('timeRange')}>
             {RANGES.map((r) => (
               <button
                 key={r.id}
@@ -369,15 +387,15 @@ export function WorkbenchAnalyticsPage({
                 data-active={range === r.id ? 'true' : 'false'}
                 onClick={() => setRange(r.id)}
               >
-                {r.label}
+                {tr(r.id === '30d' ? 'days30' : r.id === '7d' ? 'days7' : 'all')}
               </button>
             ))}
           </div>
           <button
             type="button"
             className="wb-new-btn"
-            aria-label="新建会话"
-            title="新建会话"
+            aria-label={tr('newSession')}
+            title={tr('newSession')}
             onClick={onCreateSession}
           >
             +
@@ -385,9 +403,9 @@ export function WorkbenchAnalyticsPage({
           <button
             type="button"
             className="wb-insight-toggle"
-            aria-label={insightOpen ? '收起工作洞察' : '展开工作洞察'}
+            aria-label={tr(insightOpen ? 'collapseInsight' : 'expandInsight')}
             aria-expanded={insightOpen}
-            title="工作洞察"
+            title={tr('insight')}
             onClick={() => setInsightOpen((prev) => !prev)}
           >
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -414,31 +432,31 @@ export function WorkbenchAnalyticsPage({
                   <div className="wb-kpi-value">{kpis?.taskThreads ?? 0}</div>
                 </div>
                 <div className="wb-card">
-                  <div className="wb-kpi-label">消息</div>
+                  <div className="wb-kpi-label">{t('messages')}</div>
                   <div className="wb-kpi-value">{kpis?.messages ?? 0}</div>
                 </div>
-                <div className="wb-card" title={`${kpis?.totalTokens ?? 0} tokens`}>
-                  <div className="wb-kpi-label">总 Tokens</div>
+                <div className="wb-card" title={`${kpis?.totalTokens ?? 0} ${tr('tokens')}`}>
+                  <div className="wb-kpi-label">{t('totalTokens')}</div>
                   <div className="wb-kpi-value">{formatCompactTokens(kpis?.totalTokens ?? 0)}</div>
                 </div>
                 <div className="wb-card">
-                  <div className="wb-kpi-label">活跃天数</div>
+                  <div className="wb-kpi-label">{t('activeDays')}</div>
                   <div className="wb-kpi-value">{kpis?.activeDays ?? 0}</div>
                 </div>
                 <div className="wb-card">
-                  <div className="wb-kpi-label">待处理</div>
+                  <div className="wb-kpi-label">{t('pendingItems')}</div>
                   <div className="wb-kpi-value">{kpis?.pendingCount ?? 0}</div>
                 </div>
                 <div className="wb-card">
-                  <div className="wb-kpi-label">推进中专项</div>
+                  <div className="wb-kpi-label">{t('activeProjects')}</div>
                   <div className="wb-kpi-value">{kpis?.activeProjects ?? 0}</div>
                 </div>
                 <div className="wb-card">
-                  <div className="wb-kpi-label">已归档产物</div>
+                  <div className="wb-kpi-label">{t('archivedArtifacts')}</div>
                   <div className="wb-kpi-value">{kpis?.archivedArtifacts ?? 0}</div>
                 </div>
                 <div className="wb-card" title={kpis?.topModel ?? '—'}>
-                  <div className="wb-kpi-label">最常用模型</div>
+                  <div className="wb-kpi-label">{t('topModel')}</div>
                   <div className="wb-kpi-value" style={{ fontSize: 15 }}>
                     {kpis?.topModel ?? '—'}
                   </div>
@@ -450,14 +468,14 @@ export function WorkbenchAnalyticsPage({
                   <span />
                   {Array.from({ length: 52 }, (_, weekIdx) => {
                     const found = summary?.heatmap.months.find((m) => m.weekIndex === weekIdx)
-                    return <span key={weekIdx}>{found ? found.label : ''}</span>
+                    return <span key={weekIdx}>{found ? localizeMonthLabel(found.label, tr) : ''}</span>
                   })}
                 </div>
                 <div className="wb-heatmap-grid">
                   {[0, 1, 2, 3, 4, 5, 6].map((dow) => (
                     <div key={dow} style={{ display: 'contents' }}>
                       <span className="wb-heatmap-day-label">
-                        {dow === 1 ? 'Mon' : dow === 3 ? 'Wed' : dow === 5 ? 'Fri' : ''}
+                        {dow === 1 ? tr('wdMon') : dow === 3 ? tr('wdWed') : dow === 5 ? tr('wdFri') : ''}
                       </span>
                       {Array.from({ length: 52 }, (_, weekIdx) => {
                         const cell = summary?.heatmap.cells.find(
@@ -468,7 +486,7 @@ export function WorkbenchAnalyticsPage({
                             key={`${weekIdx}-${dow}`}
                             className="wb-heat-cell"
                             data-level={cell?.level ?? 0}
-                            title={cell ? `${cell.date}: ${cell.count} 线程 · ${cell.tokens} tokens` : ''}
+                            title={cell ? tr('heatmapCellTitle', { date: cell.date, count: cell.count, tokens: cell.tokens }) : ''}
                           />
                         )
                       })}
@@ -481,10 +499,10 @@ export function WorkbenchAnalyticsPage({
                     className="wb-link-btn"
                     onClick={() => setShowMethodInfo((prev) => !prev)}
                   >
-                    了解我们如何统计贡献
+                    {t('learnMethod')}
                   </button>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <span>Less</span>
+                    <span>{t('less')}</span>
                     {[0, 1, 2, 3, 4].map((lv) => (
                       <span
                         key={lv}
@@ -493,18 +511,18 @@ export function WorkbenchAnalyticsPage({
                         style={{ width: 11, height: 11 }}
                       />
                     ))}
-                    <span>More</span>
+                    <span>{t('more')}</span>
                   </span>
                 </div>
                 {showMethodInfo && (
                   <p style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--wb-text-muted)' }}>
-                    统计来源为本地 DSH_HOME/sessions/ 下的真实会话事件与 Token 消耗记录（含 zstd 多帧日志），按自然日汇总最近 52 周活跃度。
+                  {t('statsSource')}
                   </p>
                 )}
               </div>
 
               <div className="wb-card">
-                <h3 className="wb-section-title">最近 TaskThreads</h3>
+                <h3 className="wb-section-title">{t('recentThreads')}</h3>
                 <div className="wb-table-wrap">
                   <table className="wb-table">
                     <colgroup>
@@ -517,10 +535,10 @@ export function WorkbenchAnalyticsPage({
                     </colgroup>
                     <thead>
                       <tr>
-                        <th>状态</th>
+                        <th>{t('status')}</th>
                         <th>TaskThread</th>
-                        <th>专项</th>
-                        <th>模型</th>
+                        <th>{t('project')}</th>
+                        <th>{t('model')}</th>
                         <th>Tokens</th>
                         <th>Artifacts</th>
                       </tr>
@@ -531,7 +549,7 @@ export function WorkbenchAnalyticsPage({
                           <td>
                             <span className="wb-status-pill">
                               <span className="wb-dot" data-status={row.status} />
-                              <span>{statusLabel(row.status)}</span>
+                              <span>{statusLabel(row.status, tr)}</span>
                             </span>
                           </td>
                           <td title={`${row.title} (${row.id})`}>
@@ -551,7 +569,7 @@ export function WorkbenchAnalyticsPage({
                       {(summary?.recentThreads.length ?? 0) === 0 && (
                         <tr>
                           <td colSpan={6} style={{ textAlign: 'center', color: 'var(--wb-text-muted)', padding: '20px 10px' }}>
-                            当前时间范围内暂无 TaskThread 记录
+                            {t('noThreadsRange')}
                           </td>
                         </tr>
                       )}
@@ -630,10 +648,10 @@ export function WorkbenchAnalyticsPage({
                   onClick={() => onOpenSession?.(entry.sessionId)}
                 >
                   <div>
-                    <div style={{ fontWeight: 600 }}>{entry.title}</div>
+                    <div style={{ fontWeight: 600 }}>{localizeInboxTitle(entry.title, tr)}</div>
                     <div style={{ fontSize: 12, color: 'var(--wb-text-muted)' }}>{entry.detail}</div>
                   </div>
-                  <span className="wb-link-btn">查看 →</span>
+                  <span className="wb-link-btn">{t('view')}</span>
                 </div>
               ))}
               {recentGithubIssues.map((issue) => (
@@ -654,18 +672,23 @@ export function WorkbenchAnalyticsPage({
                       className="wb-btn"
                       onClick={() =>
                         onStartPrompt(
-                          `请跟进处理 GitHub ${issue.repoFullName}#${issue.number}：「${issue.title}」(${issue.htmlUrl})`,
+                          tr('issueFollowupPrompt', {
+                            repo: issue.repoFullName,
+                            number: issue.number,
+                            title: issue.title,
+                            url: issue.htmlUrl,
+                          }),
                         )
                       }
                     >
-                      打开处理
+                      {t('openIssue')}
                     </button>
                   )}
                 </div>
               ))}
               {(summary?.inbox.length ?? 0) === 0 && recentGithubIssues.length === 0 && (
                 <div className="wb-card" style={{ color: 'var(--wb-text-muted)' }}>
-                  收件箱暂无待处理通知
+                  {t('inboxEmpty')}
                 </div>
               )}
             </div>
@@ -673,16 +696,16 @@ export function WorkbenchAnalyticsPage({
         </div>
 
         {insightOpen && (
-          <aside className="wb-insight-pane" aria-label="工作洞察">
-            <h2 style={{ margin: '0 0 2px', fontSize: 14, fontWeight: 600 }}>工作洞察</h2>
+          <aside className="wb-insight-pane" aria-label={tr('insight')}>
+            <h2 style={{ margin: '0 0 2px', fontSize: 14, fontWeight: 600 }}>{t('insight')}</h2>
 
             <div className="wb-card">
-              <h3 className="wb-section-title">7 日工作负荷趋势</h3>
+              <h3 className="wb-section-title">{t('workloadTrend')}</h3>
               <WorkloadSparkline points={summary?.workload7d ?? []} />
             </div>
 
             <div className="wb-card">
-              <h3 className="wb-section-title">本周节奏</h3>
+              <h3 className="wb-section-title">{t('thisWeekRhythm')}</h3>
               <RhythmRing
                 rhythm={
                   summary?.weeklyRhythm ?? {
@@ -695,25 +718,25 @@ export function WorkbenchAnalyticsPage({
             </div>
 
             <div className="wb-card">
-              <h3 className="wb-section-title">任务看板与 GitHub 连接</h3>
+              <h3 className="wb-section-title">{t('taskBoardAndGitHub')}</h3>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '7px 10px', fontSize: 12 }}>
-                <span style={{ color: 'var(--wb-text-muted)' }}>看板待办 / 进行中</span>
+                <span style={{ color: 'var(--wb-text-muted)' }}>{t('boardTodo')}</span>
                 <button type="button" className="wb-link-btn" onClick={() => setTab('board')}>
                   {`${board?.counts.todo ?? 0} / ${board?.counts.in_progress ?? 0}`}
                 </button>
-                <span style={{ color: 'var(--wb-text-muted)' }}>GitHub 组织 / 仓库</span>
+                <span style={{ color: 'var(--wb-text-muted)' }}>{t('githubOrgRepo')}</span>
                 <button type="button" className="wb-link-btn" onClick={() => setTab('projects')}>
                   {`${githubStatus?.counts.organizations ?? 0} / ${githubStatus?.counts.repos ?? 0}`}
                 </button>
-                <span style={{ color: 'var(--wb-text-muted)' }}>GitHub 开放 Issue</span>
+                <span style={{ color: 'var(--wb-text-muted)' }}>{t('githubOpenIssue')}</span>
                 <button type="button" className="wb-link-btn" onClick={() => setTab('todos')}>
-                  {`${githubStatus?.counts.openTasks ?? 0} 项`}
+                  {tr('itemsCount', { count: githubStatus?.counts.openTasks ?? 0 })}
                 </button>
               </div>
             </div>
 
             <div className="wb-card">
-              <h3 className="wb-section-title">AI 整理建议</h3>
+              <h3 className="wb-section-title">{t('aiSuggestions')}</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {(summary?.aiSuggestions ?? []).map((item, idx) => (
                   <div key={item.id} className="wb-suggestion-item">
@@ -725,10 +748,10 @@ export function WorkbenchAnalyticsPage({
                         style={{ textAlign: 'left', color: 'var(--wb-text)', lineHeight: 1.45 }}
                         onClick={() => onOpenSession?.(item.sessionId!)}
                       >
-                        {item.text}
+                        {localizeAiSuggestion(item.text, tr)}
                       </button>
                     ) : (
-                      <span>{item.text}</span>
+                      <span>{localizeAiSuggestion(item.text, tr)}</span>
                     )}
                   </div>
                 ))}
@@ -738,5 +761,6 @@ export function WorkbenchAnalyticsPage({
         )}
       </div>
     </section>
+    </WorkbenchTranslateContext.Provider>
   )
 }

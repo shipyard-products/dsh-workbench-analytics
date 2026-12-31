@@ -1,9 +1,10 @@
-import { createElement } from 'react'
+import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import { aggregateWorkbenchSummary } from '../src/aggregator.js'
 import * as clientPlugin from '../src/client/index.js'
+import { en, interpolate, zh, type WorkbenchLocaleKey } from '../src/client/locales.js'
 import { WorkbenchAnalyticsPage } from '../src/client/WorkbenchAnalyticsPage.js'
 
 describe('workbench-analytics client UI', () => {
@@ -225,8 +226,12 @@ describe('workbench-analytics client UI', () => {
   it('redirects task-board panel to workbench-analytics and keeps schedules untouched', async () => {
     const ctx = new Context()
     const registered: Array<Record<string, unknown>> = []
+    const mainComponents: Array<() => ReactElement | null> = []
     const selectedPanels: Array<string | null> = []
     let activePanelId: string | null = 'schedules'
+    let activeLocale = 'zh'
+    const dicts = new Map<string, Map<string, Record<string, string>>>()
+    const localeListeners = new Set<() => void>()
     const listeners = new Set<() => void>()
 
     class MockSlots extends Service {
@@ -236,9 +241,37 @@ describe('workbench-analytics client UI', () => {
       inject(_name: string, factory: () => () => void) {
         return factory()
       }
-      register(options: Record<string, unknown>) {
+      register(options: Record<string, unknown>, component?: () => ReactElement | null) {
         registered.push(options)
+        if (options.name === 'main' && component) mainComponents.push(component)
         return () => {}
+      }
+    }
+
+    class MockLocale extends Service {
+      constructor(c: Context) {
+        super(c, 'locale')
+      }
+      register(ns: string, locale: string, dictionary: Record<string, string>) {
+        let byLocale = dicts.get(ns)
+        if (!byLocale) {
+          byLocale = new Map()
+          dicts.set(ns, byLocale)
+        }
+        byLocale.set(locale, dictionary)
+        return () => {
+          byLocale?.delete(locale)
+        }
+      }
+      bind(ns: string) {
+        return (key: string) => dicts.get(ns)?.get(activeLocale)?.[key] ?? key
+      }
+      subscribe(fn: () => void) {
+        localeListeners.add(fn)
+        return () => localeListeners.delete(fn)
+      }
+      getSnapshot() {
+        return { active: activeLocale }
       }
     }
 
@@ -261,12 +294,31 @@ describe('workbench-analytics client UI', () => {
     }
 
     ctx.plugin(MockSlots)
+    ctx.plugin(MockLocale)
     ctx.plugin(MockLayout)
     ctx.plugin(clientPlugin)
     await new Promise((r) => setTimeout(r, 20))
 
-    expect(registered.some((o) => o.name === 'sidebar.panellist' && o.id === 'workbench-analytics')).toBe(true)
+    const sidebarEntry = registered.find((o) => o.name === 'sidebar.panellist' && o.id === 'workbench-analytics')
+    expect(sidebarEntry).toBeDefined()
     expect(registered.some((o) => o.name === 'main' && o.key === 'workbench-analytics')).toBe(true)
+    const labelFn = sidebarEntry?.label as (() => string) | undefined
+    expect(labelFn?.()).toBe('工作台')
+
+    // SSR rendering of registered main slot component must not throw (requires server snapshot)
+    expect(mainComponents.length).toBeGreaterThan(0)
+    const zhHtml = renderToStaticMarkup(createElement(mainComponents[0]!))
+    expect(zhHtml).toContain('数据总览')
+
+    activeLocale = 'en'
+    for (const l of localeListeners) l()
+    expect(labelFn?.()).toBe('Workbench')
+    const enHtml = renderToStaticMarkup(createElement(mainComponents[0]!))
+    expect(enHtml).toContain('Overview')
+    expect(enHtml).toContain('Model analysis')
+    expect(enHtml).toContain('Task board')
+    expect(enHtml).toContain('Work insights')
+
     // 'schedules' remains completely independent
     expect(selectedPanels).toEqual([])
 
@@ -387,5 +439,96 @@ describe('workbench-analytics client UI', () => {
 
     expect(html).toContain('data-wb-panel="models"')
     expect(html).toContain('暂无模型调用分析数据')
+  })
+
+  it('maintains en/zh dictionary parity and translates tabs, insights, and sub-tabs to English', () => {
+    expect(Object.keys(zh).sort()).toEqual(Object.keys(en).sort())
+    const tEn = (key: WorkbenchLocaleKey, values?: Record<string, string | number>) =>
+      interpolate(en[key], values)
+    const now = Date.UTC(2026, 11, 15, 12, 0, 0)
+    const summary = aggregateWorkbenchSummary([], 'all', now)
+
+    const overviewHtml = renderToStaticMarkup(
+      createElement(WorkbenchAnalyticsPage, { initialSummary: summary, t: tEn }),
+    )
+    expect(overviewHtml).toContain('Overview')
+    expect(overviewHtml).toContain('Model analysis')
+    expect(overviewHtml).toContain('My tasks')
+    expect(overviewHtml).toContain('Projects')
+    expect(overviewHtml).toContain('Task board')
+    expect(overviewHtml).toContain('Inbox')
+    expect(overviewHtml).toContain('Work insights')
+    expect(overviewHtml).toContain('0 items')
+    expect(overviewHtml).not.toContain('工作洞察')
+    expect(overviewHtml).toContain('Mon')
+    expect(overviewHtml).toContain('Wed')
+    expect(overviewHtml).toContain('Fri')
+    expect(overviewHtml).not.toContain('1月')
+    expect(overviewHtml).not.toContain('当前工作节奏平稳')
+    expect(overviewHtml).toContain('Work rhythm is steady')
+
+    const overviewZhHtml = renderToStaticMarkup(
+      createElement(WorkbenchAnalyticsPage, { initialSummary: summary }),
+    )
+    expect(overviewZhHtml).toContain('周一')
+    expect(overviewZhHtml).toContain('周三')
+    expect(overviewZhHtml).toContain('周五')
+    expect(overviewZhHtml).toContain('1月')
+    expect(overviewZhHtml).toContain('当前工作节奏平稳')
+
+    // Regression: sparkline weekdays & AI suggestion focus-next translate in en mode
+    const focusSummary = aggregateWorkbenchSummary(
+      [
+        {
+          id: 'draft-focus',
+          title: 'NextTask',
+          project: 'xworkmate-app',
+          model: 'qwen2.5-coder:latest',
+          status: 'pending',
+          messageCount: 1,
+          totalTokens: 100,
+          artifactCount: 0,
+          createdAtMs: now - 3600_000,
+          updatedAtMs: now - 1800_000,
+        },
+      ],
+      'all',
+      now,
+    )
+    const focusEnHtml = renderToStaticMarkup(
+      createElement(WorkbenchAnalyticsPage, { initialSummary: focusSummary, t: tEn }),
+    )
+    expect(focusEnHtml).not.toContain('为「')
+    expect(focusEnHtml).toContain('Clarify next steps for &quot;NextTask&quot;')
+    expect(focusEnHtml).not.toMatch(/>[日一二三四五六]</)
+
+    const inboxEnHtml = renderToStaticMarkup(
+      createElement(WorkbenchAnalyticsPage, { initialSummary: focusSummary, initialTab: 'inbox', t: tEn }),
+    )
+    expect(inboxEnHtml).not.toContain('待跟进会话')
+    expect(inboxEnHtml).toContain('Follow-up needed: NextTask')
+
+    const boardHtml = renderToStaticMarkup(
+      createElement(WorkbenchAnalyticsPage, { initialSummary: summary, initialTab: 'board', t: tEn }),
+    )
+    expect(boardHtml).toContain('Backlog')
+    expect(boardHtml).toContain('Sync GitHub to board')
+    expect(boardHtml).toContain('+ New task')
+
+    const todosHtml = renderToStaticMarkup(
+      createElement(WorkbenchAnalyticsPage, { initialSummary: summary, initialTab: 'todos', t: tEn }),
+    )
+    expect(todosHtml).toContain('All tasks (0)')
+    expect(todosHtml).toContain('No local pending TaskThreads')
+
+    const projectsHtml = renderToStaticMarkup(
+      createElement(WorkbenchAnalyticsPage, { initialSummary: summary, initialTab: 'projects', t: tEn }),
+    )
+    expect(projectsHtml).toContain('Local workspaces / projects (0)')
+
+    const modelsHtml = renderToStaticMarkup(
+      createElement(WorkbenchAnalyticsPage, { initialSummary: summary, initialTab: 'models', t: tEn }),
+    )
+    expect(modelsHtml).toContain('No model call analytics yet')
   })
 })

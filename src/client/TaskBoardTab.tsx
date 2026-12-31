@@ -10,6 +10,7 @@ import type {
   TaskBoardUpdateInput,
 } from '../types.js'
 import { GitHubSyncBar } from './GitHubSyncBar.js'
+import { useWorkbenchT, type WorkbenchLocaleKey, type WorkbenchTranslate } from './locales.js'
 
 export interface TaskBoardTabProps {
   readonly board: TaskBoardListResponse | null
@@ -31,18 +32,18 @@ export interface TaskBoardTabProps {
   readonly onStartPrompt?: (prompt: string) => void
 }
 
-const COLUMNS: readonly { readonly id: TaskBoardColumn; readonly label: string }[] = [
-  { id: 'backlog', label: '待规划' },
-  { id: 'todo', label: '待办' },
-  { id: 'in_progress', label: '进行中' },
-  { id: 'done', label: '已完成' },
-  { id: 'failed', label: '已失败' },
+const COLUMNS: readonly { readonly id: TaskBoardColumn; readonly labelKey: WorkbenchLocaleKey }[] = [
+  { id: 'backlog', labelKey: 'colBacklog' },
+  { id: 'todo', labelKey: 'colTodo' },
+  { id: 'in_progress', labelKey: 'colInProgress' },
+  { id: 'done', labelKey: 'colDone' },
+  { id: 'failed', labelKey: 'colFailed' },
 ]
 
-function priorityLabel(priority: TaskBoardPriority): string {
-  if (priority === 'high') return '高'
-  if (priority === 'low') return '低'
-  return '中'
+function priorityLabel(priority: TaskBoardPriority, t: WorkbenchTranslate): string {
+  if (priority === 'high') return t('priorityHigh')
+  if (priority === 'low') return t('priorityLow')
+  return t('priorityMedium')
 }
 
 function safeExternalUrl(raw: string | undefined): string | undefined {
@@ -75,6 +76,7 @@ export function TaskBoardTab({
   onSyncGitHubToBoard,
   onStartPrompt,
 }: TaskBoardTabProps): ReactElement {
+  const t = useWorkbenchT()
   const [selectedProject, setSelectedProject] = useState('')
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
@@ -86,7 +88,7 @@ export function TaskBoardTab({
   const [actionErr, setActionErr] = useState<string | null>(null)
 
   const [title, setTitle] = useState('')
-  const [project, setProject] = useState('默认项目')
+  const [project, setProject] = useState('')
   const [priority, setPriority] = useState<TaskBoardPriority>('medium')
   const [status, setStatus] = useState<TaskBoardColumn>('todo')
   const [description, setDescription] = useState('')
@@ -130,14 +132,14 @@ export function TaskBoardTab({
       await onCreateTask({
         title,
         description,
-        project: project.trim() || '默认项目',
+        project: project.trim() || t('defaultProject'),
         priority,
         status,
       })
       setTitle('')
       setDescription('')
       setCreating(false)
-      setActionMsg('已创建看板任务')
+      setActionMsg(t('boardTaskCreated'))
     } catch (err) {
       setActionErr(err instanceof Error ? err.message : String(err))
     } finally {
@@ -178,8 +180,17 @@ export function TaskBoardTab({
   }
 
   const buildExecutePrompt = (item: TaskBoardItem): string => {
-    const refText = item.githubRef ? `（来源 ${item.githubRef} ${item.githubUrl ?? ''}）` : ''
-    return `请执行看板任务「${item.title}」${refText}。\n项目：${item.project}\n优先级：${priorityLabel(item.priority)}${item.description ? `\n说明：${item.description}` : ''}`
+    const refText = item.githubRef
+      ? t('executeTaskRef', { ref: item.githubRef, url: item.githubUrl ?? '' })
+      : ''
+    const descText = item.description ? t('executeTaskDesc', { desc: item.description }) : ''
+    return t('executeTaskPrompt', {
+      title: item.title,
+      ref: refText,
+      project: item.project,
+      priority: priorityLabel(item.priority, t),
+      desc: descText,
+    })
   }
 
   return (
@@ -197,14 +208,14 @@ export function TaskBoardTab({
       <div className="wb-card wb-toolbar">
         <div className="wb-toolbar-actions">
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--wb-text-muted)' }}>
-            <span>项目</span>
+            <span>{t('projectFilterLabel')}</span>
             <select
               className="wb-input"
               style={{ minWidth: 130 }}
               value={selectedProject}
               onChange={(e) => setSelectedProject(e.target.value)}
             >
-              <option value="">全部项目</option>
+              <option value="">{t('allProjects')}</option>
               {projects.map((p) => (
                 <option key={p} value={p}>{p}</option>
               ))}
@@ -213,7 +224,7 @@ export function TaskBoardTab({
           <input
             type="search"
             className="wb-input"
-            placeholder="筛选任务、#Issue 或标签…"
+            placeholder={t('searchBoardPlaceholder')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -226,10 +237,10 @@ export function TaskBoardTab({
             data-active={includeArchived ? 'true' : 'false'}
             onClick={onToggleArchived}
           >
-            {`归档 (${counts.archived})`}
+            {t('archivedChip', { count: counts.archived })}
           </button>
           <button type="button" className="wb-btn" onClick={onRefresh} disabled={loading}>
-            {loading ? '刷新中…' : '刷新'}
+            {loading ? t('refreshing') : t('refresh')}
           </button>
           <button
             type="button"
@@ -237,7 +248,7 @@ export function TaskBoardTab({
             disabled={syncingGitHub || !githubStatus?.configured}
             onClick={() => void handleSyncImport()}
           >
-            {syncingGitHub ? '导入中…' : '同步 GitHub 到看板'}
+            {syncingGitHub ? t('importing') : t('syncGitHubToBoard')}
           </button>
           <button
             type="button"
@@ -245,7 +256,7 @@ export function TaskBoardTab({
             data-wb-board-new="true"
             onClick={() => setCreating((prev) => !prev)}
           >
-            {creating ? '取消' : '+ 新建任务'}
+            {creating ? t('cancel') : t('newBoardTaskBtn')}
           </button>
         </div>
       </div>
@@ -265,54 +276,55 @@ export function TaskBoardTab({
 
       {creating && (
         <div className="wb-card wb-form" data-wb-board-form="true">
-          <h3 className="wb-section-title" style={{ marginBottom: 4 }}>新建看板任务</h3>
+          <h3 className="wb-section-title" style={{ marginBottom: 4 }}>{t('newBoardTaskHeading')}</h3>
           <div className="wb-form-grid">
             <label className="wb-field">
-              <span>任务标题</span>
+              <span>{t('taskTitleLabel')}</span>
               <input
                 type="text"
                 className="wb-input"
-                placeholder="例如：修复 GitHub Issue 自动导入状态同步"
+                placeholder={t('taskTitlePlaceholder')}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
             </label>
             <label className="wb-field">
-              <span>项目 / 专项</span>
+              <span>{t('projectFieldLabel')}</span>
               <input
                 type="text"
                 className="wb-input"
+                placeholder={t('defaultProject')}
                 value={project}
                 onChange={(e) => setProject(e.target.value)}
               />
             </label>
             <label className="wb-field">
-              <span>初始列</span>
+              <span>{t('initialColLabel')}</span>
               <select
                 className="wb-input"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as TaskBoardColumn)}
               >
                 {COLUMNS.map((c) => (
-                  <option key={c.id} value={c.id}>{c.label}</option>
+                  <option key={c.id} value={c.id}>{t(c.labelKey)}</option>
                 ))}
               </select>
             </label>
             <label className="wb-field">
-              <span>优先级</span>
+              <span>{t('priorityLabel')}</span>
               <select
                 className="wb-input"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as TaskBoardPriority)}
               >
-                <option value="high">高</option>
-                <option value="medium">中</option>
-                <option value="low">低</option>
+                <option value="high">{t('priorityHigh')}</option>
+                <option value="medium">{t('priorityMedium')}</option>
+                <option value="low">{t('priorityLow')}</option>
               </select>
             </label>
           </div>
           <label className="wb-field">
-            <span>任务说明 (可选)</span>
+            <span>{t('taskDescLabel')}</span>
             <textarea
               className="wb-input wb-textarea"
               rows={2}
@@ -322,7 +334,7 @@ export function TaskBoardTab({
           </label>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button type="button" className="wb-btn" onClick={() => setCreating(false)}>
-              取消
+              {t('cancel')}
             </button>
             <button
               type="button"
@@ -330,7 +342,7 @@ export function TaskBoardTab({
               disabled={submitting || !title.trim()}
               onClick={() => void handleCreate()}
             >
-              {submitting ? '保存中…' : '添加到看板'}
+              {submitting ? t('saving') : t('addToBoard')}
             </button>
           </div>
         </div>
@@ -355,7 +367,7 @@ export function TaskBoardTab({
               onDrop={(e) => void handleDrop(e, col.id)}
             >
               <div className="wb-board-col-head">
-                <strong>{col.label}</strong>
+                <strong>{t(col.labelKey)}</strong>
                 <span className="wb-pill" data-tone="muted">{colItems.length}</span>
               </div>
 
@@ -384,13 +396,13 @@ export function TaskBoardTab({
                           className="wb-pill"
                           data-tone={item.priority === 'high' ? 'info' : 'muted'}
                         >
-                          {priorityLabel(item.priority)}
+                          {priorityLabel(item.priority, t)}
                         </span>
                       </div>
 
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, fontSize: 11, color: 'var(--wb-text-muted)' }}>
                         <span className="wb-pill" data-tone={item.source === 'github' ? 'info' : 'muted'}>
-                          {item.githubRef || '本地'}
+                          {item.githubRef || t('localBadge')}
                         </span>
                         <span>{item.project}</span>
                         {item.taskTotal > 0 && (
@@ -416,7 +428,7 @@ export function TaskBoardTab({
 
                       <div className="wb-board-card-actions">
                         <select
-                          aria-label={`移动 ${item.title} 状态`}
+                          aria-label={t('moveStatusAria', { title: item.title })}
                           className="wb-input"
                           style={{ minWidth: 82, padding: '3px 6px', fontSize: 11 }}
                           value={item.status}
@@ -436,7 +448,7 @@ export function TaskBoardTab({
                           }
                         >
                           {COLUMNS.map((c) => (
-                            <option key={c.id} value={c.id}>{c.label}</option>
+                            <option key={c.id} value={c.id}>{t(c.labelKey)}</option>
                           ))}
                         </select>
 
@@ -453,7 +465,7 @@ export function TaskBoardTab({
                             style={{ padding: '3px 8px', fontSize: 11 }}
                             onClick={() => onStartPrompt(buildExecutePrompt(item))}
                           >
-                            执行
+                            {t('execute')}
                           </button>
                         )}
 
@@ -464,7 +476,7 @@ export function TaskBoardTab({
                           disabled={busy}
                           onClick={() => void onUpdateTask({ id: item.id, archived: !item.archived })}
                         >
-                          {item.archived ? '恢复' : '归档'}
+                          {item.archived ? t('restore') : t('archive')}
                         </button>
 
                         <button
@@ -474,7 +486,7 @@ export function TaskBoardTab({
                           disabled={busy}
                           onClick={() => void onDeleteTask(item.id)}
                         >
-                          删除
+                          {t('delete')}
                         </button>
                       </div>
                     </div>
@@ -483,7 +495,7 @@ export function TaskBoardTab({
 
                 {colItems.length === 0 && (
                   <div style={{ padding: '14px 8px', textAlign: 'center', fontSize: 12, color: 'var(--wb-text-muted)' }}>
-                    这个状态还没有任务
+                    {t('emptyColHint')}
                   </div>
                 )}
               </div>
